@@ -42,8 +42,9 @@ compose config --quiet
 readarray -t endpoint < <(compose config --format json | python3 "$script_dir/validate-endpoints.py")
 tailnet_url="${endpoint[0]:?Configure valid APP_URL and TAILNET_URL}"
 
-# Isolate temporary registry credentials from the VPS user's Docker login.
-if [[ -n "${GHCR_TOKEN:-}" ]]; then
+# Only the private image pull needs registry credentials. Keep Compose on
+# the VPS user's Docker configuration so its CLI plugin remains discoverable.
+pull_private_image() (
   export DOCKER_CONFIG
   DOCKER_CONFIG="$(mktemp -d)"
   cleanup_registry() {
@@ -52,15 +53,20 @@ if [[ -n "${GHCR_TOKEN:-}" ]]; then
   }
   trap cleanup_registry EXIT
   printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "${GHCR_USER:?Set GHCR_USER}" --password-stdin
-fi
+  docker pull --quiet "$EXILE_ATLAS_IMAGE"
+)
 
-if docker image inspect "$EXILE_ATLAS_IMAGE" >/dev/null 2>&1; then
-  # Keep recovery possible with a previously pulled private digest, even after
-  # the deployment job's short-lived registry token has expired.
-  compose pull --quiet postgres redis
-else
-  compose pull --quiet web worker db-setup postgres redis
+# Web, worker and db-setup all use the same immutable image. Reuse cached
+# digests for rollback even after the job's registry token has expired.
+if ! docker image inspect "$EXILE_ATLAS_IMAGE" >/dev/null 2>&1; then
+  if [[ -n "${GHCR_TOKEN:-}" ]]; then
+    pull_private_image
+  else
+    docker pull --quiet "$EXILE_ATLAS_IMAGE"
+  fi
 fi
+unset GHCR_TOKEN
+compose pull --quiet postgres redis
 compose up -d --wait --wait-timeout 180 web worker
 
 tailscale serve --bg --https="${endpoint[1]}" "http://127.0.0.1:${endpoint[2]}"
