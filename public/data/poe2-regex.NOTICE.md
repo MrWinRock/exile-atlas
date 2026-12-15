@@ -4,8 +4,8 @@ Game data © Grinding Gear Games. Modifier labels and stat identities derive fro
 the pinned PoB Community PoE2 snapshot described in
 [the existing attribution notice](poe2-trade-stats.NOTICE.md).
 
-Revision: bb52d6b368307457eb9c54bb13f1829993d390b1. Definitions and source identities
-checked 2026-10-12. This is a curated English snapshot, not a complete or live
+Revision: 3d6df1a6600976d50131baa5698e606f31e51db5. Definitions and source identities
+checked 2026-12-15. This is a curated English snapshot, not a complete or live
 modifier catalogue. Numeric domains are compiler bounds, not available roll tiers.
 
 Product and token syntax references: [poe2.re](https://poe2.re/waystone) and its

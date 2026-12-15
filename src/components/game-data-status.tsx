@@ -77,7 +77,7 @@ export function GameDataStatus() {
         records with no source revision remain version unrecorded.
       </p>
       <p>
-        Atlas: bundled RePoE snapshot from 2026-09-15, source patch 4.5.5.2. Its graph and artwork
+        Atlas: bundled RePoE snapshot from 2026-12-14, source patch 1.0.0.4. Its graph and artwork
         sources are linked in the Atlas planner; automatic updates are unavailable.
       </p>
       <p>

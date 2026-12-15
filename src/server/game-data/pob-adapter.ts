@@ -35,7 +35,11 @@ export function normalizePobBundle(
     for (const [id, raw] of Object.entries(root)) {
       const r = object(raw);
       if (path.startsWith("Base-")) {
-        if (r.hidden === true || /\[DNT\]/.test(id)) {
+        if (
+          r.hidden === true ||
+          /\[DNT\]/.test(id) ||
+          (typeof r.name === "string" && /\[DNT\]/.test(r.name))
+        ) {
           diagnostics.push(`${path}:${id}: hidden base excluded`);
           continue;
         }
@@ -100,7 +104,7 @@ export function normalizePobBundle(
     diagnostics,
   };
   const id = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
-  return validateGameSnapshot({ ...payload, id, verifiedAt: "2026-10-13" });
+  return validateGameSnapshot({ ...payload, id, verifiedAt: "2026-12-15" });
 }
 function baseRecords(source: string, diagnostics: string[]): Record<string, LiteralValue> {
   const clean = source.replace(/^\s*--[^\n]*\n/gm, "");
@@ -125,7 +129,8 @@ function baseRecords(source: string, diagnostics: string[]): Record<string, Lite
       continue;
     }
     const key = Object.hasOwn(records, name) ? `${name}:variant-${++variant}` : name;
-    records[key] = { ...row, name };
+    // PoE 2 1.0 keys bases by metadata path. Older exports used their display name.
+    records[key] = { name, ...row };
   }
   return records;
 }

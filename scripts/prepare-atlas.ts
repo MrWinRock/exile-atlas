@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { normalizeAtlasSource } from "../src/lib/atlas-data";
 import { parsePlanningSprites } from "../src/lib/planning-artwork";
-const REVISION = "b818b843337cae43b090b272fd98bbc0fd3a34f3";
+const REVISION = "70f3cab9de23ffec9f1f514741074f02380405ab";
 const ART_REVISION = "27f5dad0d0979aa23a604defd11fcf7ae4668444";
 async function pinned(url: string, sha: string) {
   const response = await fetch(url);
@@ -17,7 +17,7 @@ async function prepare() {
   const [source, icons, image] = await Promise.all([
     pinned(
       `https://raw.githubusercontent.com/repoe-fork/poe2/${REVISION}/data/passive_skill_trees/Atlas.json`,
-      "7148fa1989e273adfba30fdb5d3fb878a647158d79b4dddfdf4d08ea40632ebd",
+      "16e28874e4bbe3b46a130966bee257de4d716cfdafe226b77bd3173dcb1d0d9c",
     ),
     pinned(
       `${artRoot}/src/data/atlasIcons.json`,
@@ -31,7 +31,7 @@ async function prepare() {
   const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes));
   const data = normalizeAtlasSource(
     decode(source),
-    { revision: REVISION, captured: "2026-09-15", patch: "4.5.5.2" },
+    { revision: REVISION, captured: "2026-12-14", patch: "1.0.0.4" },
     parsePlanningSprites(decode(icons), "/art/planning/atlas-icons.webp"),
   );
   data.artwork = {

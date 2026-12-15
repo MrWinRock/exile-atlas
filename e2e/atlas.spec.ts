@@ -192,10 +192,10 @@ test("bundled Atlas displays real sourced node images and independent branch vie
   await page.goto("/atlas");
   const svg = page.getByRole("img", { name: /Core Atlas tree/ });
   await expect(svg).toBeVisible();
-  expect(await svg.locator("image").count()).toBeGreaterThan(300);
-  await page.getByLabel("Search Atlas nodes", { exact: true }).fill("Shrine Chance");
+  expect(await svg.locator("image").count()).toBe(81);
+  await page.getByLabel("Search Atlas nodes", { exact: true }).fill("Scattered Relics");
   await page
-    .getByRole("button", { name: "Select Atlas Shrine Chance (48942)", exact: true })
+    .getByRole("button", { name: "Select Atlas Scattered Relics (43159)", exact: true })
     .click();
   await expect(page.getByTestId("atlas-selected-art")).toBeVisible();
   await page.getByRole("button", { name: "Allocate Atlas path", exact: true }).click();

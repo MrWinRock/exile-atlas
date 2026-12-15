@@ -17,7 +17,7 @@ test("five generators have sourced, unique, usable definitions", () => {
   }
   for (const mod of REGEX_MODIFIERS) {
     expect(mod.source.url.startsWith("https://")).toBe(true);
-    expect(mod.source.verified).toBe("2026-10-12");
+    expect(mod.source.verified).toBe("2026-12-15");
     if (mod.tradeStatId) expect(stats.has(mod.tradeStatId)).toBe(true);
     if (mod.template.includes("#")) expect(mod.numericDomain).toBeDefined();
   }

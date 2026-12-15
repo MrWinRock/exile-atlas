@@ -6,7 +6,7 @@ import trade from "../public/data/poe2-trade-stats.json";
 import { parseTradeStatsLua } from "./prepare-trade-stats";
 import { extractDbDefinitions } from "../src/server/game-data/db-adapter";
 import { CORE_CRAFT_OPERATIONS } from "../src/lib/crafting-operations";
-const revision = "bb52d6b368307457eb9c54bb13f1829993d390b1";
+const revision = "3d6df1a6600976d50131baa5698e606f31e51db5";
 const modFiles = [
   "ModItem.lua",
   "ModItemExclusive.lua",
@@ -19,16 +19,22 @@ const modFiles = [
 ];
 const baseFiles = [
   "amulet",
+  "axe",
   "belt",
   "body",
   "boots",
   "bow",
+  "claw",
+  "coin",
   "crossbow",
+  "dagger",
+  "fishing",
   "flail",
   "flask",
   "focus",
   "gloves",
   "helmet",
+  "incursionlimb",
   "jewel",
   "mace",
   "quiver",
@@ -37,7 +43,9 @@ const baseFiles = [
   "shield",
   "spear",
   "staff",
+  "sword",
   "talisman",
+  "traptool",
   "wand",
 ];
 export const GAME_SOURCE_PATHS = [
@@ -48,8 +56,8 @@ export async function prepareGameData(rev = revision, refreshDb = false) {
   if (!/^[a-f0-9]{40}$/.test(rev)) throw new Error("Invalid source revision");
   const files: Record<string, string> = {},
     refs = [];
-  if (!refreshDb) await mkdir("data/game-data-raw", { recursive: true });
-  const cached = new Set(refreshDb ? [] : await readdir("data/game-data-raw"));
+  if (!refreshDb) await mkdir(`data/game-data-raw/${rev}`, { recursive: true });
+  const cached = new Set(refreshDb ? [] : await readdir(`data/game-data-raw/${rev}`));
   for (const path of GAME_SOURCE_PATHS) {
     const name = path.includes("Bases/")
       ? `Base-${path.split("/").at(-1)}`
@@ -57,7 +65,7 @@ export async function prepareGameData(rev = revision, refreshDb = false) {
     const url = `https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/${rev}/${path}`;
     let content: string;
     if (rev === revision && cached.has(name))
-      content = await readFile(`data/game-data-raw/${name}`, "utf8");
+      content = await readFile(`data/game-data-raw/${rev}/${name}`, "utf8");
     else {
       const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new Error(`Source fetch ${response.status}: ${path}`);
@@ -115,7 +123,7 @@ export async function prepareGameData(rev = revision, refreshDb = false) {
     ["tablet", "Tablet", "tablets"],
   ] as const) {
     const url = `https://poe2db.tw/us/${page}`;
-    const cachedPath = `data/regex-reference/${file}.html`;
+    const cachedPath = `data/regex-reference/${rev}/${file}.html`;
     let html: string;
     if (!refreshDb && (await Bun.file(cachedPath).exists()))
       html = await Bun.file(cachedPath).text();

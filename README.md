@@ -87,7 +87,7 @@ Open `/trade` to prepare a search, then use **Search on official trade** to view
 
 Property labels, category choices, sale types and price currencies were checked against the signed-in official PoE2 trade interface on 2026-10-06. The browser URL uses the compressed query format also used by [Path of Building Community PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/bb52d6b368307457eb9c54bb13f1829993d390b1/src/Classes/TradeQuery.lua#L1129). Its format and the official filter controls may change. Invalid ranges and unsupported stored filter keys block handoff rather than silently changing the requested search.
 
-The stat picker loads `public/data/poe2-trade-stats.json` when opened. It contains 8,293 entries in 10 groups from a pinned Path of Building Community PoE2 snapshot, including alternate labels and selectable skill/passive stat IDs. Search results show at most 100 rows at once. Regenerate the checked snapshot with:
+The stat picker loads `public/data/poe2-trade-stats.json` when opened. It contains 9,315 entries in 10 groups from a pinned Path of Building Community PoE2 snapshot, including alternate labels and selectable skill/passive stat IDs. Search results show at most 100 rows at once. Regenerate the checked snapshot with:
 
 ```powershell
 bun run scripts/prepare-trade-stats.ts

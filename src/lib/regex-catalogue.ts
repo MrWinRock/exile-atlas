@@ -2,9 +2,9 @@ import type { RegexCategory } from "./regex-schema";
 import waystones from "../../public/data/poe2-waystone-regex.json";
 
 export const REGEX_SOURCE = {
-  url: "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/bb52d6b368307457eb9c54bb13f1829993d390b1/src/Data/TradeSiteStats.lua",
-  revision: "bb52d6b368307457eb9c54bb13f1829993d390b1",
-  verified: "2026-10-12",
+  url: "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/TradeSiteStats.lua",
+  revision: "3d6df1a6600976d50131baa5698e606f31e51db5",
+  verified: "2026-12-15",
 };
 const propertySource = { ...REGEX_SOURCE, url: "https://poe2.re/waystone" };
 export const REGEX_CATEGORIES: { id: RegexCategory; label: string; description: string }[] = [

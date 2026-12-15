@@ -186,7 +186,9 @@ test("Atlas normalization uses source orbit geometry and validates connected bra
 test("bundled Atlas has all seven roots and valid finite geometry", () => {
   const bundled = parseAtlasData(JSON.parse(readFileSync("public/data/poe2-atlas.json", "utf8")));
   expect(bundled.nodes.filter((n) => n.root)).toHaveLength(7);
-  expect(bundled.nodes).toHaveLength(575);
+  expect(bundled.patch).toBe("1.0.0.4");
+  expect(bundled.nodes).toHaveLength(281);
+  expect(bundled.edges).toHaveLength(300);
   expect(new Set(bundled.nodes.filter((n) => n.root).map((n) => n.branch))).toEqual(
     new Set(["Core", "Breach", "Ritual", "Delirium", "Expedition", "Abyss", "Incursion"]),
   );

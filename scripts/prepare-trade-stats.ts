@@ -4,11 +4,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-const REVISION = "bb52d6b368307457eb9c54bb13f1829993d390b1";
-const STAT_BLOB = "163a42ae653a2d1576eddf3827aaac3ea308b9d1";
+const REVISION = "3d6df1a6600976d50131baa5698e606f31e51db5";
+const STAT_BLOB = "43c8583f2a35a6042f4576734850c8cca4dc6678";
 const SOURCE_ROOT = `https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/${REVISION}`;
 const SOURCE_URL = `${SOURCE_ROOT}/src/Data/TradeSiteStats.lua`;
-const EXPECTED_COUNTS = { entries: 8293, uniqueIds: 8213, aliases: 80 };
+const EXPECTED_COUNTS = { entries: 9315, uniqueIds: 9235, aliases: 80 };
 const GROUP_IDS = [
   "pseudo",
   "explicit",

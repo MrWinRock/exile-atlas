@@ -2,9 +2,9 @@
 
 Game data (c) Grinding Gear Games.
 
-This catalogue is a literal-data conversion of [TradeSiteStats.lua](https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/bb52d6b368307457eb9c54bb13f1829993d390b1/src/Data/TradeSiteStats.lua) from Path of Building Community PoE2 revision `bb52d6b368307457eb9c54bb13f1829993d390b1`. Its source identifies the original data as the PoE2 trade site's stat catalogue. Regeneration reads only the pinned community repository; it does not call GGG's internal trade endpoints or execute Lua.
+This catalogue is a literal-data conversion of [TradeSiteStats.lua](https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/TradeSiteStats.lua) from Path of Building Community PoE2 revision `3d6df1a6600976d50131baa5698e606f31e51db5`. Its source identifies the original data as the PoE2 trade site's stat catalogue. Regeneration reads only the pinned community repository; it does not call GGG's internal trade endpoints or execute Lua.
 
-The JSON preserves 8,293 source entries in 10 groups, including 80 alternate labels sharing stat IDs (8,213 unique IDs). Consumers should use a compound identity of group, ID and text for list keys while retaining the original stat ID in searches. The catalogue is a snapshot; additions and changes on the official trade website may appear later.
+The JSON preserves 9,315 source entries in 10 groups, including 80 alternate labels sharing stat IDs (9,235 unique IDs). Consumers should use a compound identity of group, ID and text for list keys while retaining the original stat ID in searches. The catalogue is a snapshot; additions and changes on the official trade website may appear later.
 
 Regenerate with `bun run scripts/prepare-trade-stats.ts`. The script checks the pinned Git blob digest, schema, group list, unique compound entries and expected counts before writing.
 
