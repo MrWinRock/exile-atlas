@@ -1,3 +1,5 @@
+For AI Build Planner work, read and update [the shared plan and progress log](docs/ai-build-planner.md) before handing off. Keep issue #2 separate from follow-ups #3–9.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

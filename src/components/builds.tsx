@@ -24,7 +24,9 @@ import {
 import { useWorkspace } from "@/lib/workspace-store";
 import { Badge, Button, Field, Notice, PageTitle, SectionHeader } from "./ui";
 import { ItemImage, useItemImages } from "./artwork";
+import { BloodMageReader } from "./blood-mage-reader";
 export function Builds() {
+  const [explore, setExplore] = useState(false);
   const { find, data: artwork } = useItemImages();
   const store = useWorkspace(),
     [activeId, setActiveId] = useState<string>(),
@@ -85,6 +87,13 @@ export function Builds() {
         description="Write a build guide, pick up a saved draft, and take it into the game."
         action={
           <div className="button-group">
+            <Button
+              variant="secondary"
+              aria-expanded={explore}
+              onClick={() => setExplore(!explore)}
+            >
+              {explore ? "Close preview" : "Explore builds"}
+            </Button>
             <Button variant="secondary" onClick={() => fileRef.current?.click()}>
               <FileUp size={15} />
               Import .build
@@ -109,6 +118,7 @@ export function Builds() {
         }}
       />
       {message && <Notice error={error}>{message}</Notice>}
+      {explore && <BloodMageReader />}
       <div className="build-layout">
         <aside className="panel build-library">
           <SectionHeader title="Your library" aside={<Badge>{store.builds.length}</Badge>} />

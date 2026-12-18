@@ -192,9 +192,10 @@ export function refundPassive(
 }
 
 export function passiveBudget(tree: Tree, plan: PassivePlan) {
-  const ascendancies = new Set(tree.nodes.filter((n) => !!n.ascendancy).map((n) => n.hash));
-  const ascendancy = plan.shared.filter((id) => ascendancies.has(id)).length;
-  const shared = plan.shared.length - ascendancy,
+  const nodes = new Map(tree.nodes.map((node) => [node.hash, node]));
+  const paid = plan.shared.filter((id) => !nodes.get(id)?.isFree);
+  const ascendancy = paid.filter((id) => nodes.get(id)?.ascendancy).length;
+  const shared = paid.length - ascendancy,
     weapon1 = plan.weapon1.length,
     weapon2 = plan.weapon2.length;
   return { shared, weapon1, weapon2, regular: shared + Math.max(weapon1, weapon2), ascendancy };

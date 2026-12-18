@@ -1,0 +1,130 @@
+# AI build planner for Exile Atlas
+
+Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 · [GitHub issue #2](https://github.com/MrWinRock/exile-atlas/issues/2)
+
+## Shared progress · issue #2 · develop
+
+**Phase 1 reference reader implemented.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. No model calls, generated builds or in-game validation yet.
+
+**Next task** — Prepare the reviewed, versioned skill, weapon and support subset for the three examples below. Include per-level requirements and skill modes. Then implement Phase 2 comparison and saving. Keep issues #3 through #9 separate.
+
+**Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
+
+- Data and rules live in [the pinned subset](../src/lib/blood-mage.json) and [the reader logic](../src/lib/blood-mage.ts). Game data © Grinding Gear Games. Preserve both the source commit and Git tree revision when refreshing. Recheck the skill explanations before updating.
+- The [reader](../src/components/blood-mage-reader.tsx) uses the shared passive planner. Free connectors remain allocated but cost zero. Revision mismatches keep the historical preview visible.
+- Verified with 348 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and both desktop and mobile via `bun run test:e2e e2e/blood-mage.spec.ts`. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+
+## Start here · AI Build Planner
+
+**First priority** — Help players discover builds beyond class stereotypes, compare several ideas, then save and edit one. Begin with Witch → Blood Mage and a preference for dagger skills, high critical chance and life recovery.
+
+- [x] **First task** — Pin a Blood Mage tree fixture. Preserve free nodes and granted skills. Verify that Vitality Siphon costs two points along its path and Sanguine Tides costs four.
+- [x] Explain each node and the ascendancy as a whole. Show what changes for the player's selected skills and allocated points.
+- [ ] Generate and compare up to three distinct options. Include the best overall fit, a preferred-weapon option where viable and an experimental alternative. Explain why a different weapon can win.
+- [ ] Save the chosen build as a new editable draft. Verify reload, comparison and `.build` export.
+- [ ] Add AI prompt interpretation, grounded explanations and follow-up changes. Keep the planner usable if the model is unavailable.
+- [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
+
+### Follow-up backlog
+
+Keep these seven features for later. The initial planner can use the underlying checks without building each separate tool.
+
+- [ ] **[Reverse Build Finder](https://github.com/MrWinRock/exile-atlas/issues/3)** — Start from a weapon, skill or mechanic and rank suitable classes and ascendancies. Explain what each gains and sacrifices.
+- [ ] **[What If?](https://github.com/MrWinRock/exile-atlas/issues/4)** — Preview weapon, skill, support and passive swaps side by side. Show lost effects, new requirements and changes to recovery before saving.
+- [ ] **[Synergy Inspector](https://github.com/MrWinRock/exile-atlas/issues/5)** — Highlight active, conditional, conflicting and wasted effects. Link each verdict to its originating node, skill or item.
+- [ ] **[Fix My Build](https://github.com/MrWinRock/exile-atlas/issues/6)** — With explicit opt-in, analyse an imported character, flag broken interactions and suggest the smallest useful fixes. Preserve the original.
+- [ ] **[Off-Meta Generator](https://github.com/MrWinRock/exile-atlas/issues/7)** — Let players increase novelty while retaining compatibility checks. Surface unusual combinations and label untested interactions.
+- [ ] **[Patch Impact Analysis](https://github.com/MrWinRock/exile-atlas/issues/8)** — Compare versioned mechanics against saved builds. Identify affected nodes, gems and gear, then suggest replacements.
+- [ ] **[Budget Optimizer](https://github.com/MrWinRock/exile-atlas/issues/9)** — Find affordable substitutions that preserve core mechanics. Show league, pricing source and freshness. Flag missing prices.
+
+Longer-term work includes full levelling paths, live trade pricing and numerical combat simulation for damage, recovery and survivability.
+
+## Product decision
+
+Start in **Builds → Explore builds**. The player chooses a class, optionally an ascendancy, and describes what sounds fun. Return up to three distinct ways to play, explain what each costs, and let the player save one to the existing library for editing.
+
+Treat weapons as preferences by default. A stronger fit can outrank the preferred weapon. Keep a selected ascendancy fixed. If only a class is chosen, compare its available ascendancies. Reserve cross-class search for Reverse Build Finder. Never silently change the player's class. Keep explicit requirements such as “must use Blade Vortex” separate from preferences such as “I'd like a dagger.”
+
+**What “best” means here.** Rank for the player's stated goals and available resources. Show the reason for the order. A promising interaction is a reason to experiment, not evidence of endgame performance. Only show DPS, sustainable recovery or boss kill times when a compatible calculation or test supports them.
+
+## Worked example · Witch → Blood Mage
+
+The player wants high crit, life recovery and preferably dagger skills. Assume access to level 41+ skills for this comparison, no mandatory uniques and enough ascendancy points for the selected paths. The player still needs to meet level, equipment, attribute and gem requirements. [Weapon choice is open across classes](https://mobalytics.gg/poe-2/profile/misoxshiru/guides/poe-2-beginner-s-guide-everything-you-need-for-your-first-hour). A [Crone Knife](https://poe2db.tw/us/Daggers) has 17% base weapon crit and requires level 5, 9 Dexterity and 8 Intelligence. This is an example base, not an endgame gear recommendation.
+
+| Suggested order for crit and recovery | How to play | Why it fits | What to check |
+| --- | --- | --- | --- |
+| 1. Spark caster with a [wand](https://poe2db.tw/us/Wands) | Cast from range and reposition while projectiles spread. Prefer spell levels and cast speed. | [Spark](https://poe2db.tw/us/Spark) starts at 9% crit. Sunder the Flesh sets that base to 15%. Vitality Siphon can recover life from its spell hits. | Loses the dagger playstyle. Faster casting also increases spending per second. Check single-target recovery and room layout. |
+| 2. Bonestorm into Blade Vortex with a dagger | Channel and release [Bonestorm](https://poe2db.tw/us/Bonestorm) to apply Impales. Move closer and channel [Blade Vortex](https://poe2db.tw/us/Blade_Vortex) to extract them and generate orbiting blades. | The setup spell can leech through Vitality Siphon. The follow-up attack uses dagger crit. Bonestorm already has 15% base crit, so spending points to set it to 15% adds no base crit. | Experimental. Test the transition on a lone boss, blade uptime, channel costs and time spent in melee. Blade Vortex starts at level 41. The two skills scale differently. |
+| 3. Physical dagger attacks with separate leech | Use standard [Ethereal Knives](https://poe2db.tw/us/Ethereal_Knives) to backflip and apply Impales. Follow with Blade Vortex when safe. Consider [Life Leech I](https://poe2db.tw/us/Life_Leech_I) on the physical attack that does the most hitting. | Keeps the weapon central. Physical attack hits can fund leech through the support. Life Remnants and defensive nodes still help. | Neither attack gets spell leech or spell base crit. Check hit chance, physical damage retained after conversion, support slots and recovery between packs. The stealth version of Ethereal Knives behaves differently. |
+
+These are mechanics-based candidates. They have not been tested in-game. In particular, [Impale](https://poe2db.tw/us/Impale) has separate application and extraction rules. The generator should show a testable hypothesis as experimental until checked. A player prioritising dagger combat over recovery could reasonably reverse this order.
+
+Two useful follow-ups are worth exposing as comparisons. With class unlocked, [Amazon](https://poe2db.tw/us/Amazon) can turn excess attack accuracy into crit through Critical Strike. Mystic Harvest extends an existing leech source to elemental damage. For a later hybrid, [Cast on Critical](https://poe2db.tw/us/Cast_on_Critical) can turn attacking crits into energy for an eligible socketed spell. It needs 100 Spirit and at least level 58. Check trigger frequency, eligibility and costs before recommending it.
+
+### What the node reader should say
+
+The [GGG export examined](https://github.com/grindinggear/poe2-skilltree-export/tree/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18) is labelled **1.0.0 preview**. It contains 18 Blood Mage records including the start, nine notables and eight small nodes. Cross-check the [current node listings](https://poe2db.tw/us/Blood_Mage) and granted skills. Keep the revision visible and flag conflicts.
+
+**Summary.** Blood Mage adds life costs and ways to recover life. Its spell branch directly rewards hitting with spells. Its recovery, defensive and curse options have broader uses. For a dagger attack, first identify a source of attack recovery. Then decide whether the life costs and path from Witch are worth paying.
+
+| Node | Effect and practical consequence |
+| --- | --- |
+| Sanguimancy | Free connector. Adds a base life cost matching base mana cost. [Life Remnants](https://poe2db.tw/us/Life_Remnants) can drop on kills and periodically on hits. You must collect them, so test recovery when movement is unsafe. |
+| Vitality Siphon | Leeches 20% of spell damage as life. Check the actual hit source. A dagger attack receives none from this node. |
+| Sanguine Tides | Requires the Vitality Siphon path. Leech can persist at full unreserved life. Blood Reservoir stores some recovery for a nearby damage burst. Check how often the build actually leeches. |
+| Sunder the Flesh | Sets spell base crit to 15%. Compare the spell's starting value before scoring. This never adds 15 percentage points to the dagger. |
+| Blood Barbs | Grants [Exsanguinate](https://poe2db.tw/us/Exsanguinate), a chaining physical spell that costs life. Evaluate its hit separately from Corrupted Blood. |
+| Whispers of the Flesh | Cursed enemies have reduced life regeneration and some life reserved. Only count this when the build can maintain a curse. |
+| Dominion of Blood | Grants Dominate. Cursed enemies killed can become temporary allies. Check whether an encounter provides enemies to kill. |
+| Grasping Wounds | Spreads a quarter of life loss from hits over four seconds. Recovery during that window matters. The delayed loss still has to be paid. |
+| Crimson Power | Adds maximum life from body armour energy shield. A chest with no energy shield gives no benefit from this modifier. |
+| Small nodes and start | Keep each ID and path separately. The start anchors the graph. The minor allocations cover spell crit, physical damage, curse magnitude, minion damage, two life nodes and two leech amount nodes. Increased leech amount needs an existing leech source. |
+
+Show **available** and **allocated** effects separately. For example, the path through free Sanguimancy, a small leech node and Vitality Siphon costs two paid points. Continuing through another small leech node to Sanguine Tides costs four in total. Never credit every branch to one character.
+
+## Player experience
+
+1. **Describe the build.** Accept a short prompt or use selectors. Capture class, ascendancy, weapon, skills, mapping or bosses, melee or ranged, progression stage, gearing constraints and button preference. Start with a class or ascendancy. Unknown attributes or progression remain visible assumptions.
+2. **Confirm interpretation inline.** Show editable choices such as “Witch · Blood Mage fixed · dagger preferred · crit · life recovery.” Provide a lock for required skills or equipment. Offer to resolve ambiguous terms such as blood leech into life leech, life on hit or broader sustain.
+3. **Compare.** Lead with the best fit. Reserve a slot for a compatible preferred weapon if available. Pick a third option with a different main skill or combat loop. Label any unverified interaction. Return fewer ideas when necessary and say which constraint eliminated the rest.
+4. **Inspect.** Each card shows weapon and stat priorities, skill and supports, rotation for packs and bosses, point order including travel, recovery source, defensive plan, prerequisites and the biggest drawback. Selecting a node highlights what it affects, what it misses and the original text. Explain why switching weapons helped or hurt.
+5. **Save and edit.** Preview the passive path and skill IDs, then save a new draft. Keep earlier drafts intact. Recheck compatibility on edits and compare with another saved variant. Export only supported fields using [GGG's Build Planner format](https://www.pathofexile.com/developer/docs/game#build-planner).
+
+## How to build it
+
+### 1. Prepare versioned facts
+
+- Extend [tree normalization](../src/lib/tree.ts) and [the tree loader](../src/server/public-data.ts) to preserve free nodes, granted skill details, class starting attributes, relevant overrides and allocation constraints. Bump the cache version. Retain raw text, stable IDs, source links and hashes. Check the revision used by the visible tree before opening a path.
+- The bundled snapshot contains 23 Dagger records, including nonstandard items. Its base records keep names, IDs, classes and tags. Extend the [snapshot preparation](../scripts/prepare-game-data.ts) with a separate build catalogue for obtainable bases, weapon stats, level and attribute requirements, damage and crit. Use the existing [source attribution](../public/data/poe2-game-data.NOTICE.md).
+- The pinned Path of Building revision already has [dagger bases](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/dagger.lua), [gem IDs and weapon requirements](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Gems.lua) and [support eligibility rules](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/sup_str.lua). Read allowlisted data statically. Some skill files use expressions such as SkillType.Attack and logical operators beyond the current literal parser. Start with reviewed mappings for these. Never execute upstream Lua or treat unknown conditions as true.
+- Match per-level requirements to the actual gem level. Keep attribute weights distinct from required stat values. Distinguish selectable gems, granted skills, alternate modes and internal records. Pin tree, gem, base and rule revisions as a compatible set. A changed record invalidates dependent summaries and recommendations.
+
+### 2. Evaluate mechanics before ranking
+
+Represent each effect with its source, beneficiary, condition, action, affected value, operation, amount, cost and evidence. Distinguish attack from spell, hit from damage over time, character from minion, local from global crit, and granting leech from increasing leech. Check alternative skill modes independently. Store direct effects separately from inferred synergies.
+
+Generate candidate combinations from skill requirements and compatible weapons, then join setup and payoff mechanics such as Impale and extraction. Validate class ownership, locks, gem and support compatibility, prerequisites, connected paths, point limits, resource reservations and gear. Separate **incompatible**, **missing information** and **eligible under stated assumptions**. Unknown combinations can be explored with a warning. Block invalid exports and never invent replacements for unresolved IDs.
+
+Reuse [passive planning](../src/lib/passive-plan.ts) for connectivity and weapon sets. Fix free-node counting before scoring. Accept explicit regular and ascendancy budgets until level, quests and class-specific bonus points are modelled. Apply budget rules consistently in the planner and comparisons.
+
+Rank eligible candidates on goal fit, useful allocated effects, recovery reliability, defence, travel and gear burden, and player preferences. Use a small bounded preference bonus. A weapon with no role beyond being equippable earns no synergy credit. Show a short explanation for each rank and penalise unknown assumptions. Diversify by the setup, payoff and combat loop. Reordering supports or renaming an idea does not create another build.
+
+### 3. Add an AI model with a limited job
+
+Use an existing instruction-following model with structured output behind a server-side adapter. Start with a small hosted model for evaluation on public game facts and synthetic prompts. Select the provider after comparing accuracy, latency and cost. No custom training or vector database is needed for the first version.
+
+- The model converts text into editable preferences, proposes interactions using supplied IDs and explains validated options in natural language. Retrieve the relevant graph neighbourhood and skill records by ID and tag. Keep explanations tied to returned evidence IDs.
+- The app owns numeric facts, eligibility, points, ranking and serialization. Validate the model response with Zod and check every referenced ID and claimed interaction. Render numerical claims from approved facts. Discard unsupported explanations. Fall back to a template when the provider is disabled, late or wrong.
+- Integrate a same-origin POST in the [existing API](../src/app/api/%5B...path%5D/route.ts) with size limits, per-user quotas, a global spend cap and cancellation. Keep provider credentials server-side. Send only the submitted preferences and selected public facts. Exclude account tokens, character names, private notes and raw imported files. Cache public node summaries by source, rules, prompt and model revision.
+- Keep recommendation evidence and assumptions beside the saved draft. Convert to the [existing build schema](../src/lib/build.ts) using verified metadata IDs, passive IDs and equipment hints. Keep the [editor](../src/components/builds.tsx) and [comparison](../src/lib/build-comparison.ts) as the destination. Record unsupported trigger setups in notes until their export representation is verified.
+
+## Delivery and acceptance
+
+| Milestone | Deliverable | Proof before expanding |
+| --- | --- | --- |
+| 1. Blood Mage reference | Read all 18 tree records, show granted skills, effects, prerequisites and a summary for selected points. | Tests cover free Sanguimancy, both leech amount nodes, 2- and 4-point paths, and stale snapshots. |
+| 2. Compare and save | Support the three example playstyles with a reviewed gem subset, a simple selector and deterministic explanations. Add Amazon as a cross-class comparison case. | Dagger remains visible while a wand can win. Locking dagger excludes the wand. Insufficient level or Spirit produces a reason. Save, edit, reload, compare and export without replacing an existing draft. |
+| 3. AI-assisted discovery | Add free-text input, explanations, alternatives and follow-up changes such as “keep my dagger but use fewer buttons.” | Compare model output with a fixed set of reviewed prompts. Reject invented IDs, unsupported mechanics and broken locks. Provider outage still yields usable cards. Measure cost and latency per comparison. |
+| 4. All supported ascendancies | Expand the node reader, weapon families and reviewed mechanics across named ascendancies. Add a coverage report for each patch. | Every supported node has a source and a reviewed interpretation or an explicit unknown. Re-run the same compatibility and export checks after updates. Show incomplete coverage before ranking. |
+
+Use Bun unit tests for rules and snapshots, Playwright for the comparison and draft flow, and in-game checks for actual skill behaviour and file import. Test the hybrid against a lone boss without kill recovery. Check whether Bonestorm feeds Blade Vortex, how often remnants can be collected, and how quickly life drains while channelling. Record the patch, gear, gem levels and result before promoting it.

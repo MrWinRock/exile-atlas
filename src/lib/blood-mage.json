@@ -1,0 +1,261 @@
+{
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "revision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
+  "nodes": {
+    "59342": {
+      "id": "AscendancyWitch2Small6",
+      "name": "Life Leech",
+      "stats": [
+        "12% increased amount of Life [LifeLeech|Leeched]"
+      ],
+      "x": 1684.82,
+      "y": -18566.4,
+      "out": [
+        "23416",
+        "8415"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "48551": {
+      "id": "AscendancyWitch2Small2",
+      "name": "Life Leech",
+      "stats": [
+        "12% increased amount of Life [LifeLeech|Leeched]"
+      ],
+      "x": 1760.62,
+      "y": -17480.4,
+      "out": [
+        "52703"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "52703": {
+      "id": "AscendancyWitch2Notable1",
+      "name": "Sanguine Tides",
+      "stats": [
+        "[LifeLeech|Life Leech] effects are not removed when [Reservation|Unreserved] Life is Filled",
+        "Grants Skill: <underline>{Blood Reservoir}"
+      ],
+      "x": 2198.74,
+      "y": -17185.7,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2",
+      "grantedSkill": {
+        "typeLine": "Blood Reservoir",
+        "secDescrText": "While active, stores blood equal to a percentage of the life you recover from [LifeLeech|Leech]. Using this Skill violently expels the stored blood, damaging enemies around you for a short duration."
+      }
+    },
+    "26383": {
+      "id": "AscendancyWitch2Notable2_",
+      "name": "Sunder the Flesh",
+      "stats": [
+        "Base [Critical|Critical Hit Chance] for [Spell|Spells] is 15%"
+      ],
+      "x": 1903.45,
+      "y": -18259.1,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2"
+    },
+    "8415": {
+      "id": "AscendancyWitch2Notable3",
+      "name": "Sanguimancy",
+      "stats": [
+        "Skills gain a Base Life Cost equal to Base Mana Cost",
+        "Grants Skill: <underline>{Life Remnants}"
+      ],
+      "x": 2442.74,
+      "y": -18455.4,
+      "out": [
+        "62388",
+        "3165",
+        "30071",
+        "30117",
+        "47442"
+      ],
+      "isFree": true,
+      "isNotable": true,
+      "ascendancyId": "Witch2",
+      "grantedSkill": {
+        "typeLine": "Life Remnants",
+        "secDescrText": "Drink the blood of your enemies to restore your Life. While active, enemies you kill have a chance to spawn a Life [Remnant], and [Hit|Hitting] a target spawns a Life [Remnant] every few seconds. Picking up a Life [Remnant] grants you Life which can [Overflow|Overflow] maximum Life."
+      }
+    },
+    "26282": {
+      "id": "AscendancyWitch2Notable4",
+      "name": "Blood Barbs",
+      "stats": [
+        "Grants Skill: <underline>{Exsanguinate}"
+      ],
+      "x": 2114.25,
+      "y": -18185.4,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2",
+      "grantedSkill": {
+        "typeLine": "Exsanguinate",
+        "secDescrText": "Expel your own blood as [Chain|Chaining] blood tendrils in a cone in front of you. Enemies [Hit] by the tendrils take [Physical] damage and are inflicted with [CorruptedBlood|Corrupted Blood]."
+      }
+    },
+    "27667": {
+      "id": "AscendancyWitch2Notable5",
+      "name": "Whispers of the Flesh",
+      "stats": [
+        "Targets [Curse|Cursed] by you have 100% reduced Life Regeneration Rate",
+        "Targets [Curse|Cursed] by you have at least 15% of Life [Reservation|Reserved]"
+      ],
+      "x": 2982.04,
+      "y": -18259.1,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2"
+    },
+    "23416": {
+      "id": "AscendancyWitch2Notable6",
+      "name": "Vitality Siphon",
+      "stats": [
+        "20% of [Spell] Damage [LifeLeech|Leeched as Life]"
+      ],
+      "x": 1467.56,
+      "y": -18071.1,
+      "out": [
+        "48551"
+      ],
+      "isNotable": true,
+      "ascendancyId": "Witch2"
+    },
+    "56162": {
+      "id": "AscendancyWitch2Notable7",
+      "name": "Grasping Wounds",
+      "stats": [
+        "25% of Life Loss from [Hit|Hits] is prevented, then that much Life is lost over 4 seconds instead"
+      ],
+      "x": 3417.93,
+      "y": -18071.1,
+      "out": [
+        "50192"
+      ],
+      "isNotable": true,
+      "ascendancyId": "Witch2"
+    },
+    "65518": {
+      "id": "AscendancyWitch2Notable9",
+      "name": "Dominion of Blood",
+      "stats": [
+        "Grants Skill: <underline>{Dominate}"
+      ],
+      "x": 2771.24,
+      "y": -18185.4,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2",
+      "grantedSkill": {
+        "typeLine": "Dominate",
+        "secDescrText": "[Curse] all targets in an area after a short delay, summoning any slain monsters under your control for a short duration."
+      }
+    },
+    "30117": {
+      "id": "AscendancyWitch2Small1",
+      "name": "Spell Critical Chance",
+      "stats": [
+        "12% increased [Critical|Critical Hit Chance] for [Spell|Spells]"
+      ],
+      "x": 2155.79,
+      "y": -18404.8,
+      "out": [
+        "26383"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "62388": {
+      "id": "AscendancyWitch2Small4_",
+      "name": "Physical Damage",
+      "stats": [
+        "15% increased [Physical] Damage"
+      ],
+      "x": 2328.66,
+      "y": -18263.4,
+      "out": [
+        "26282"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "30071": {
+      "id": "AscendancyWitch2Small5",
+      "name": "Curse Effect",
+      "stats": [
+        "6% increased [Curse] [BuffMagnitude|Magnitudes]"
+      ],
+      "x": 2729.7,
+      "y": -18404.8,
+      "out": [
+        "27667"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "47442": {
+      "id": "AscendancyWitch2Small9",
+      "name": "Minion Damage",
+      "stats": [
+        "[Minion|Minions] deal 15% increased Damage"
+      ],
+      "x": 2556.83,
+      "y": -18263.4,
+      "out": [
+        "65518"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "59822": {
+      "id": "AscendancyWitch2Start",
+      "name": "Blood Mage",
+      "stats": [],
+      "x": 2442.74,
+      "y": -18936.4,
+      "out": [
+        "8415"
+      ],
+      "isAscendancyStart": true,
+      "ascendancyId": "Witch2"
+    },
+    "31223": {
+      "id": "AscendancyWitch2Notable8",
+      "name": "Crimson Power",
+      "stats": [
+        "Gain additional maximum Life equal to 100% of the [ItemEnergyShield|Item Energy Shield] on [Equipped] Body Armour"
+      ],
+      "x": 2686.76,
+      "y": -17185.7,
+      "out": [],
+      "isNotable": true,
+      "ascendancyId": "Witch2"
+    },
+    "50192": {
+      "id": "AscendancyWitch2Small8",
+      "name": "Life",
+      "stats": [
+        "3% increased maximum Life"
+      ],
+      "x": 3113.62,
+      "y": -17480.4,
+      "out": [
+        "31223"
+      ],
+      "ascendancyId": "Witch2"
+    },
+    "3165": {
+      "id": "AscendancyWitch2Small7",
+      "name": "Life",
+      "stats": [
+        "3% increased maximum Life"
+      ],
+      "x": 3201.16,
+      "y": -18566.4,
+      "out": [
+        "56162"
+      ],
+      "ascendancyId": "Witch2"
+    }
+  }
+}

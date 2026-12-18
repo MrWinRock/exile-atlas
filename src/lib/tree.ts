@@ -11,6 +11,11 @@ const nodeSchema = z.object({
   isKeystone: z.boolean().optional(),
   isJewelSocket: z.boolean().optional(),
   isAscendancyStart: z.boolean().optional(),
+  isFree: z.boolean().optional(),
+  grantedSkill: z.object({
+    typeLine: z.string().optional(),
+    secDescrText: z.string().optional(),
+  }).nullish(),
   isMastery: z.boolean().optional(),
   isBlighted: z.boolean().optional(),
   icon: z.string().optional(),
@@ -53,6 +58,8 @@ export type TreeNode = {
   image?: PassiveSprite;
   inactiveImage?: PassiveSprite;
   ascendancy?: string;
+  isFree?: boolean;
+  grantedSkill?: { typeLine?: string; secDescrText?: string };
   classStarts: number[];
   itemOnly?: boolean;
   // View-only uniform scale; normalized source coordinates stay unchanged.
@@ -123,6 +130,8 @@ export function normalizeTree(
                   ? "jewel"
                   : "normal",
       ascendancy: n.ascendancyId,
+      isFree: n.isFree,
+      grantedSkill: n.grantedSkill ?? undefined,
       itemOnly: n.isBlighted,
       classStarts:
         n.classStartIndex === undefined
