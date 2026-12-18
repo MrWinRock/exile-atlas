@@ -22,6 +22,8 @@ export type Goals = {
   character: Partial<Requirements>;
   budget: number;
   compareAmazon?: boolean;
+  preferredSkill?: Skill;
+  simple?: boolean;
 };
 export const initialGoals: Goals = {
   preference: "Dagger",
@@ -199,7 +201,10 @@ export function compareIdeas(goals: Goals) {
           catalogueVersion.rules,
       ].join("\n\n"),
     });
-    // Focus outranks a soft weapon preference. Preserve reviewed order for ties.
+    // A named skill outranks simplicity, goal and weapon. Never bypass exclusions.
+    const skillMatch =
+      !!goals.preferredSkill && links.some(([skill]) => skill === goals.preferredSkill);
+    const simpleMatch = !!goals.simple && links.length === 1;
     const matches = goals.focus === recipe.focus;
     return [
       {
@@ -211,7 +216,10 @@ export function compareIdeas(goals: Goals) {
         assumptions,
         preferred,
         matches,
-        score: (matches ? 2 : 0) + Number(preferred),
+        skillMatch,
+        simpleMatch,
+        score:
+          Number(skillMatch) * 8 + Number(simpleMatch) * 4 + (matches ? 2 : 0) + Number(preferred),
       },
     ];
   });

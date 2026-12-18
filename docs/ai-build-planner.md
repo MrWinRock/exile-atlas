@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 2 complete for the reviewed examples.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. No model calls or in-game validation yet.
+**Phase 3 in progress.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. Review requests locally or opt into server-side interpretation. Model responses were simulated in tests. No in-game validation yet.
 
-**Next task** — Phase 3 — Add AI-assisted discovery with validated preferences, evidence-linked explanations and a deterministic fallback. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 3 — Compare local and hosted interpretation on a reviewed prompt set. Measure latency, token use and accuracy with a configured test provider. Exercise quotas with a live Redis instance. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -17,7 +17,16 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - [Phase 2 comparison](../src/components/build-ideas.tsx) ranks [three reviewed recipes](../src/lib/build-ideas.ts) by goal, then preferred weapon. Locks filter options. Character fields are optional. Each recipe assumes four paid points, minimum gem ranks and support capacity. Saving adds an independent draft in Your library. Preview allocations replaces only the temporary node preview.
 - **Compare Amazon with Blood Mage** holds weapon and skills fixed. The [Amazon subset](../src/lib/amazon-reference.json) comes from the same GGG commit as Blood Mage and includes only the four-point Critical Strike and Mystic Harvest paths. Refresh both subsets together. [Amazon mechanics](https://poe2db.tw/us/Amazon) depend on excess attack hit chance and an existing leech source.
 - **Check Cast on Critical** uses the [unmodified level 14 reservation](https://poe2db.tw/us/Cast_on_Critical) and the pinned PoB gem ID. [Reservation checks](../src/lib/spirit-check.ts) require level 58, 103 Int and 100 Spirit after existing reservations. They apply to the optional dagger variant alone. The draft records Spark and the trigger separately with manual socketing instructions. Reservation modifiers, trigger frequency and sustainable costs remain unverified.
-- Verified with 358 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 10 production desktop/mobile checks for amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+- Verified with 362 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 12 production desktop/mobile checks for build-intent, amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+
+### Phase 3 setup and handoff
+
+Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, review the proposed settings and apply. Follow up with “fewer buttons”. Preferences persist in the open panel until changed or reset. A named skill outranks simplicity. A weapon lock, character requirements and point limits always filter first. Manual controls set hard constraints. Explanations and source links come from reviewed recipes. The model only interprets text.
+
+- [Browser fallback and validation](../src/lib/build-intent.ts) handle the supported English preferences. The fallback uses keywords and may miss nuance. Review before applying. A new request does not send past prompts or saved builds.
+- [Server adapter](../src/server/build-intent.ts) uses the [OpenAI Responses API with Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and a pinned GPT-4.1 mini snapshot. To enable it, configure the web service with a dedicated server-side `BUILD_OPENAI_API_KEY`, a positive integer `BUILD_AI_DAILY_LIMIT`, `REDIS_URL` and the exact public origin in `APP_URL`. Restart the web service. Keep real keys out of Git and browser variables. Leave the limit at zero for local-only operation.
+- Each hosted review sends only the current prompt plus fixed instructions and schema. Do not paste sensitive material. The request sets `store: false`. Input is limited to 500 characters and output to 160 tokens. The shared Redis counter caps attempted requests per UTC day, including failed calls. This is a request limit, not a dollar budget. Four calls per minute are allowed per trusted proxy address, or shared by all direct visitors. Keep `TRUST_PROXY` off unless the proxy overwrites X-Real-IP.
+- [Route](../src/app/api/build-intent/route.ts) errors, unavailable Redis, disabled credentials, timeouts and unsupported output leave the local preview available. No raw model output, prompts or credentials are saved in drafts. [Unit tests](../tests/build-intent.test.ts) exercise validation and simulated provider results. [Browser tests](../e2e/build-intent.spec.ts) cover explicit review, follow-ups and recovery.
 
 ## Start here · AI Build Planner
 
@@ -29,7 +38,8 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - [x] Generate and compare up to three distinct options. Include the best overall fit, a preferred-weapon option where viable and an experimental alternative. Explain why a different weapon can win.
 - [x] Save the chosen build as a new editable draft. Verify reload, comparison and `.build` export.
 - [x] Compare the same dagger setup across Blood Mage and Amazon and validate optional Spirit reservations before saving a separate variant.
-- [ ] Add AI prompt interpretation, grounded explanations and follow-up changes. Keep the planner usable if the model is unavailable.
+- [x] Add an optional model for editable preferences, grounded recipe explanations and follow-up changes with local fallback.
+- [ ] Benchmark hosted interpretation and verify live quota enforcement before wider rollout.
 - [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
 
 ### Follow-up backlog

@@ -6,9 +6,11 @@ import { skills, type Skill } from "@/lib/build-catalogue";
 import { castOnCritical, checkSpirit, triggerDraft, type SpiritInput } from "@/lib/spirit-check";
 import { useWorkspace } from "@/lib/workspace-store";
 import { type PassivePlan } from "@/lib/passive-plan";
+import { BuildPrompt } from "./build-prompt";
 import { Badge, Button } from "./ui";
 
 export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Skill) => void }) {
+  const [reset, setReset] = useState(0);
   const [goals, setGoals] = useState(initialGoals);
   const [saved, setSaved] = useState<{ id: string; name: string }>();
   const [spirit, setSpirit] = useState<SpiritInput>({ reserved: 0 });
@@ -25,10 +27,19 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
       <p className="my-2">
         {goals.compareAmazon
           ? "Same dagger, gems and support links. Blood Mage favours defence. Amazon rewards excess accuracy and elemental leech."
-          : "Ranked by your goal, then weapon preference."}{" "}
+          : "Ranked by preferred skill, simplicity, goal, then weapon preference."}{" "}
         These examples use starting gem ranks and assume available sockets and support capacity.
         Check life costs in game.
       </p>
+      <BuildPrompt key={reset} goals={goals} change={setGoals} />
+      {goals.preferredSkill && !ideas.some((idea) => idea.skillMatch) && (
+        <p role="status">
+          No eligible example uses {goals.preferredSkill}. Showing available alternatives.
+        </p>
+      )}
+      {goals.simple && ideas.length > 0 && !ideas.some((idea) => idea.simpleMatch) && (
+        <p role="status">All matching examples use two active skills.</p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 my-4">
         <label>
           Build goal
@@ -99,6 +110,7 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
           variant="ghost"
           onClick={() => {
             setGoals(initialGoals);
+            setReset((n) => n + 1);
             setSpirit({ reserved: 0 });
             setTrigger(false);
           }}
@@ -200,6 +212,8 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
                     ? "Best available fit"
                     : idea.focus}
               </Badge>
+              {idea.skillMatch && <Badge>Preferred skill</Badge>}
+              {idea.simpleMatch && <Badge>One active skill</Badge>}
               {idea.preferred && <Badge>Preferred weapon</Badge>}
               {idea.focus === "Hybrid" && <Badge tone="amber">Experimental</Badge>}
             </div>
@@ -213,6 +227,29 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
               ))}
             </div>
             <p>{idea.reason}</p>
+            <div className="text-sm flex flex-wrap gap-2 text-[var(--accent)]">
+              <a
+                className="underline"
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  idea.amazon ? "https://poe2db.tw/us/Amazon" : "https://poe2db.tw/us/Blood_Mage"
+                }
+              >
+                Ascendancy effects
+              </a>
+              {idea.links.map(([skill]) => (
+                <a
+                  className="underline"
+                  key={skill}
+                  target="_blank"
+                  rel="noreferrer"
+                  href={"https://poe2db.tw/us/" + skill.replaceAll(" ", "_")}
+                >
+                  {skill}
+                </a>
+              ))}
+            </div>
             <p className="text-[var(--muted)]">{idea.tradeoff}</p>
             <div className="mt-auto">
               <p>{idea.needs}</p>
