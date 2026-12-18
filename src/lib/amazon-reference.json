@@ -1,0 +1,69 @@
+{
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "classIndex": 8,
+  "nodes": {
+    "41736": {
+      "id": "AscendancyHuntress1Start",
+      "name": "Amazon",
+      "x": 19517,
+      "y": 5659.29,
+      "ascendancyId": "Huntress1",
+      "isAscendancyStart": true,
+      "stats": [],
+      "out": [
+        "46071",
+        "2702"
+      ]
+    },
+    "46071": {
+      "id": "AscendancyHuntress1Small1",
+      "name": "Accuracy",
+      "x": 18743,
+      "y": 5659.28,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "12% increased [Accuracy] Rating"
+      ],
+      "out": [
+        "9294"
+      ]
+    },
+    "9294": {
+      "id": "AscendancyHuntress1Notable1",
+      "name": "Critical Strike",
+      "x": 18386,
+      "y": 5659.28,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "Chance to [Hit] with [Attack|Attacks] can [ExceedChance|exceed 100%]\nGain additional [Critical|Critical Hit] Chance equal to 25% of excess chance to [Hit] with [Attack|Attacks]"
+      ],
+      "out": []
+    },
+    "2702": {
+      "id": "AscendancyHuntress1Small9",
+      "name": "Life Leech",
+      "x": 19245.4,
+      "y": 5152.57,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "12% increased amount of Life [LifeLeech|Leeched]"
+      ],
+      "out": [
+        "3065"
+      ]
+    },
+    "3065": {
+      "id": "AscendancyHuntress1Notable9",
+      "name": "Mystic Harvest",
+      "x": 19423,
+      "y": 4802.1,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "[LifeLeech|Life Leech] recovers based on your [ElementalDamage|Elemental] damage as well as [Physical] damage"
+      ],
+      "out": []
+    }
+  }
+}

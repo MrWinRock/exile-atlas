@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { compareIdeas, initialGoals, type Goals } from "@/lib/build-ideas";
 import { skills, type Skill } from "@/lib/build-catalogue";
+import { castOnCritical, checkSpirit, triggerDraft, type SpiritInput } from "@/lib/spirit-check";
 import { useWorkspace } from "@/lib/workspace-store";
 import { type PassivePlan } from "@/lib/passive-plan";
 import { Badge, Button } from "./ui";
@@ -10,22 +11,31 @@ import { Badge, Button } from "./ui";
 export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Skill) => void }) {
   const [goals, setGoals] = useState(initialGoals);
   const [saved, setSaved] = useState<{ id: string; name: string }>();
+  const [spirit, setSpirit] = useState<SpiritInput>({ reserved: 0 });
+  const [trigger, setTrigger] = useState(false);
+  const reservation = checkSpirit(spirit, goals.character);
   const store = useWorkspace();
   const { ideas, excluded } = compareIdeas(goals);
   return (
     <section className="panel mb-5 p-5" aria-label="Compare Blood Mage ideas">
-      <div className="eyebrow">Witch / Blood Mage · 1.0.0 preview</div>
+      <div className="eyebrow">
+        {goals.compareAmazon ? "Witch vs Huntress" : "Witch / Blood Mage"} · 1.0.0 preview
+      </div>
       <h2 className="text-2xl">Compare playstyles</h2>
       <p className="my-2">
-        Ranked by your goal, then weapon preference. These examples use starting gem ranks and
-        assume available sockets and support capacity. Check life costs in game.
+        {goals.compareAmazon
+          ? "Same dagger, gems and support links. Blood Mage favours defence. Amazon rewards excess accuracy and elemental leech."
+          : "Ranked by your goal, then weapon preference."}{" "}
+        These examples use starting gem ranks and assume available sockets and support capacity.
+        Check life costs in game.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 my-4">
         <label>
           Build goal
           <select
             className="w-full"
-            value={goals.focus}
+            disabled={goals.compareAmazon}
+            value={goals.compareAmazon ? "Dagger combat" : goals.focus}
             onChange={(e) => setGoals({ ...goals, focus: e.target.value as Goals["focus"] })}
           >
             <option>Crit and recovery</option>
@@ -85,10 +95,84 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
             />
           </label>
         ))}
-        <Button variant="ghost" onClick={() => setGoals(initialGoals)}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setGoals(initialGoals);
+            setSpirit({ reserved: 0 });
+            setTrigger(false);
+          }}
+        >
           Reset preferences
         </Button>
       </div>
+      <div className="mb-4 flex flex-wrap gap-5">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={!!goals.compareAmazon}
+            onChange={(e) => setGoals({ ...goals, compareAmazon: e.target.checked })}
+          />
+          Compare Amazon with Blood Mage · Daggers
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={trigger} onChange={(e) => setTrigger(e.target.checked)} />
+          Check Cast on Critical · {castOnCritical.reservation} Spirit
+        </label>
+      </div>
+      {trigger && (
+        <div className="mb-4 rounded-lg border border-[var(--line)] p-4">
+          <p>
+            <a
+              className="underline"
+              href="https://poe2db.tw/us/Cast_on_Critical"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Cast on Critical
+            </a>{" "}
+            · Gem level {castOnCritical.rank} · Level {castOnCritical.level} · {castOnCritical.int}{" "}
+            Int
+          </p>
+          <p>
+            Optional for dagger builds. Enter your total Spirit and existing reservations before
+            adding the trigger. Base drafts stay available. Socket Spark manually and check trigger
+            rate and resource costs in game.
+          </p>
+          <div className="grid gap-3 my-3 sm:grid-cols-2">
+            {(["total", "reserved"] as const).map((key) => (
+              <label key={key}>
+                {key === "total" ? "Total Spirit" : "Already reserved"}
+                <input
+                  className="w-full"
+                  type="number"
+                  min={0}
+                  value={spirit[key] ?? ""}
+                  onChange={(e) =>
+                    setSpirit({
+                      ...spirit,
+                      [key]: e.target.value === "" ? undefined : e.target.valueAsNumber,
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <div role="status">
+            {reservation.errors.map((error) => (
+              <p key={error}>{error}</p>
+            ))}
+            {reservation.missing.length > 0 && (
+              <p>Enter {reservation.missing.join(", ")} to finish checking.</p>
+            )}
+            {reservation.status === "ready" && (
+              <p className="text-[var(--green)]">
+                Trigger requirements met · {reservation.remaining} Spirit left
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       {saved && store.builds.some((b) => b.id === saved.id) && (
         <p role="status" className="mb-3 text-[var(--green)]">
           {saved.name} saved as a new draft. Open it in Your library to edit.{" "}
@@ -98,7 +182,9 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
         </p>
       )}
       {ideas.length === 0 && <strong>No reviewed build meets these constraints.</strong>}
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div
+        className={goals.compareAmazon ? "grid gap-3 lg:grid-cols-2" : "grid gap-3 lg:grid-cols-3"}
+      >
         {ideas.map((idea, i) => (
           <article
             className="rounded-lg border border-[var(--line)] p-4 flex flex-col gap-3 min-w-0"
@@ -106,7 +192,13 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
           >
             <div className="flex flex-wrap gap-2">
               <Badge tone={i === 0 ? "green" : "muted"}>
-                {i === 0 ? "Best available fit" : idea.focus}
+                {goals.compareAmazon
+                  ? idea.amazon
+                    ? "Huntress · Amazon"
+                    : "Witch · Blood Mage"
+                  : i === 0
+                    ? "Best available fit"
+                    : idea.focus}
               </Badge>
               {idea.preferred && <Badge>Preferred weapon</Badge>}
               {idea.focus === "Hybrid" && <Badge tone="amber">Experimental</Badge>}
@@ -139,9 +231,20 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
                 </p>
                 <p>{idea.gear}</p>
                 <p>{idea.path}</p>
-                <Button variant="secondary" onClick={() => inspect(idea.plan, idea.links[0][0])}>
-                  Preview allocations
-                </Button>
+                {idea.amazon ? (
+                  <a
+                    className="underline"
+                    href="https://poe2db.tw/us/Amazon"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Amazon node reference
+                  </a>
+                ) : (
+                  <Button variant="secondary" onClick={() => inspect(idea.plan, idea.links[0][0])}>
+                    Preview allocations
+                  </Button>
+                )}
               </div>
             </details>
             <Button
@@ -151,6 +254,19 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
             >
               Save as new draft
             </Button>
+            {trigger && idea.weapon === "Crone Knife" && (
+              <Button
+                variant="secondary"
+                aria-label={"Save " + idea.name + " with Cast on Critical"}
+                disabled={reservation.status !== "ready"}
+                onClick={() => {
+                  const draft = triggerDraft(idea.build, spirit, goals.character);
+                  if (draft) setSaved({ id: store.saveBuild(draft), name: draft.name });
+                }}
+              >
+                Save with Cast on Critical
+              </Button>
+            )}
           </article>
         ))}
       </div>

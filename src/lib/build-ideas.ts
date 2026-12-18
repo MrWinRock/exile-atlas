@@ -1,5 +1,5 @@
 import { buildSchema } from "./build";
-import { emptyPreview, points, preview, reference } from "./blood-mage";
+import { emptyPreview, preview, reference } from "./blood-mage";
 import {
   assessSelection,
   skills,
@@ -11,7 +11,9 @@ import {
   type Support,
   type Weapon,
 } from "./build-catalogue";
-import { buildPassives } from "./passive-plan";
+import amazon from "./amazon-reference.json";
+import { normalizeTree } from "./tree";
+import { allocatePassive, passiveBudget, buildPassives } from "./passive-plan";
 
 export type Goals = {
   preference: "Dagger" | "Wand";
@@ -19,6 +21,7 @@ export type Goals = {
   focus: "Crit and recovery" | "Dagger combat" | "Hybrid";
   character: Partial<Requirements>;
   budget: number;
+  compareAmazon?: boolean;
 };
 export const initialGoals: Goals = {
   preference: "Dagger",
@@ -28,6 +31,7 @@ export const initialGoals: Goals = {
   budget: 4,
 };
 type Recipe = {
+  amazon?: boolean;
   name: string;
   focus: Goals["focus"];
   weapon: Weapon;
@@ -90,18 +94,42 @@ const recipes: Recipe[] = [
   },
 ];
 
+const amazonTree = normalizeTree(amazon);
+const daggerRecipe = recipes.find((recipe) => recipe.focus === "Dagger combat")!;
+const amazonRecipe: Recipe = {
+  ...daggerRecipe,
+  amazon: true,
+  name: "Precision Hunter",
+  targets: ["9294", "3065"],
+  reason:
+    "Critical Strike converts 25% of attack hit chance above 100% into additional crit. Mystic Harvest lets elemental damage contribute to existing life leech.",
+  tradeoff:
+    "Unlike Blood Mage, you lose Life Remnants and delayed life loss. Without excess accuracy or elemental damage, these nodes add little.",
+  boss: "Maintain Impales with standard knives and leave melee range before heavy hits. No remnants to collect.",
+  gear: "Prioritise accuracy above the hit cap, a strong dagger and a life leech source. Mystic Harvest does not grant leech.",
+};
+
 export function compareIdeas(goals: Goals) {
   const excluded: string[] = [];
-  const ideas = recipes.flatMap((recipe) => {
+  const candidates = goals.compareAmazon ? [daggerRecipe, amazonRecipe] : recipes;
+  const ideas = candidates.flatMap((recipe) => {
     const { weapon, targets, links, name } = recipe;
     const preferred = weapons[weapon].type === goals.preference;
-    const plan = targets.reduce((current, id) => preview(current, id), emptyPreview);
+    const tree = recipe.amazon ? amazonTree : reference;
+    const ascendancy = recipe.amazon ? "Huntress1" : "Witch2";
+    const plan = targets.reduce(
+      (current, id) =>
+        recipe.amazon
+          ? allocatePassive(tree, amazon.classIndex, ascendancy, current, 0, id).plan
+          : preview(current, id),
+      emptyPreview,
+    );
+    const cost = passiveBudget(tree, plan).ascendancy;
     const reasons = new Set<string>();
     if (goals.locked && !preferred) reasons.add("Weapon locked to " + goals.preference);
     if (!Number.isInteger(goals.budget) || goals.budget < 0)
       reasons.add("Enter a whole point budget");
-    else if (points(plan) > goals.budget)
-      reasons.add("Needs " + points(plan) + " ascendancy points");
+    else if (cost > goals.budget) reasons.add("Needs " + cost + " ascendancy points");
     if (!targets.every((id) => plan.shared.includes(id))) reasons.add("Unverified passive path");
     const required = { level: 0, dex: 0, int: 0 };
     const missing = new Set<string>();
@@ -132,32 +160,34 @@ export function compareIdeas(goals: Goals) {
       return [];
     }
     const path = plan.shared
-      .map((id) => reference.nodes.find((node) => node.hash === id)!.name)
+      .map((id) => tree.nodes.find((node) => node.hash === id)!.name)
       .join(" → ");
     const needs =
-      "Level " +
+      "Base setup · Level " +
       required.level +
       " · " +
       required.dex +
       " Dex · " +
       required.int +
       " Int · " +
-      points(plan) +
-      " ascendancy points";
+      cost +
+      " ascendancy points · 0 Spirit";
     const assumptions = missing.size
       ? "Verify " + [...missing].join(", ") + " before equipping."
       : "Entered stats meet these minimums.";
     const build = buildSchema.parse({
       name,
-      ascendancy: "Witch2",
+      ascendancy,
       skills: gems,
-      passives: buildPassives(reference, plan),
+      passives: buildPassives(tree, plan),
       inventory_slots: [{ inventory_id: "Weapon1", additional_text: weapon + " · " + recipe.gear }],
       description: [
+        recipe.amazon ? "Huntress · Amazon" : "Witch · Blood Mage",
         recipe.reason,
         recipe.packs,
         recipe.boss,
         recipe.tradeoff,
+        "Allocation order · " + path,
         needs,
         assumptions,
         "Assumes support capacity and available sockets. Check life costs in game.",

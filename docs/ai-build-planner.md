@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 2 in progress.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. No model calls or in-game validation yet.
+**Phase 2 complete for the reviewed examples.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. No model calls or in-game validation yet.
 
-**Next task** — Finish Phase 2 with the Amazon reference comparison and a reviewed Spirit reservation case. Keep the three existing recipes available without Spirit. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 3 — Add AI-assisted discovery with validated preferences, evidence-linked explanations and a deterministic fallback. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -15,7 +15,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - Open **Check weapon and support** within the reader. The [reviewed catalogue](../src/lib/build-catalogue.ts) covers two daggers, one wand, four gems and two supports. Checks assume available sockets and support capacity. Treat missing stats as incomplete. The physicalLeech flag only describes a potential source for a particular mode. It cannot establish sustained recovery.
 - To refresh the catalogue, verify metadata IDs against the pinned PoB gameId fields and bases linked below, including [wands](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/wand.lua). Compare [Rapid Casting I](https://poe2db.tw/us/Rapid_Casting_I) and [Life Leech I](https://poe2db.tw/us/Life_Leech_I) eligibility and the four linked skill pages' Level Effect tables through gem level 20. Recheck alternate modes, update catalogueVersion and rerun [catalogue tests](../tests/build-catalogue.test.ts). Do not extrapolate attribute curves to other skills.
 - [Phase 2 comparison](../src/components/build-ideas.tsx) ranks [three reviewed recipes](../src/lib/build-ideas.ts) by goal, then preferred weapon. Locks filter options. Character fields are optional. Each recipe assumes four paid points, minimum gem ranks and support capacity. Saving adds an independent draft in Your library. Preview allocations replaces only the temporary node preview.
-- Verified with 355 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 8 production desktop/mobile checks for blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+- **Compare Amazon with Blood Mage** holds weapon and skills fixed. The [Amazon subset](../src/lib/amazon-reference.json) comes from the same GGG commit as Blood Mage and includes only the four-point Critical Strike and Mystic Harvest paths. Refresh both subsets together. [Amazon mechanics](https://poe2db.tw/us/Amazon) depend on excess attack hit chance and an existing leech source.
+- **Check Cast on Critical** uses the [unmodified level 14 reservation](https://poe2db.tw/us/Cast_on_Critical) and the pinned PoB gem ID. [Reservation checks](../src/lib/spirit-check.ts) require level 58, 103 Int and 100 Spirit after existing reservations. They apply to the optional dagger variant alone. The draft records Spark and the trigger separately with manual socketing instructions. Reservation modifiers, trigger frequency and sustainable costs remain unverified.
+- Verified with 358 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 10 production desktop/mobile checks for amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
 
 ## Start here · AI Build Planner
 
@@ -26,6 +28,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - [x] Check level, attributes, weapon, support and skill mode for the reviewed Blood Mage subset.
 - [x] Generate and compare up to three distinct options. Include the best overall fit, a preferred-weapon option where viable and an experimental alternative. Explain why a different weapon can win.
 - [x] Save the chosen build as a new editable draft. Verify reload, comparison and `.build` export.
+- [x] Compare the same dagger setup across Blood Mage and Amazon and validate optional Spirit reservations before saving a separate variant.
 - [ ] Add AI prompt interpretation, grounded explanations and follow-up changes. Keep the planner usable if the model is unavailable.
 - [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
 
