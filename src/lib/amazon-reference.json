@@ -1,44 +1,20 @@
 {
   "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "revision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
   "classIndex": 8,
   "nodes": {
-    "41736": {
-      "id": "AscendancyHuntress1Start",
-      "name": "Amazon",
-      "x": 19517,
-      "y": 5659.29,
-      "ascendancyId": "Huntress1",
-      "isAscendancyStart": true,
-      "stats": [],
-      "out": [
-        "46071",
-        "2702"
-      ]
-    },
-    "46071": {
-      "id": "AscendancyHuntress1Small1",
+    "528": {
+      "id": "AscendancyHuntress1Small2",
       "name": "Accuracy",
-      "x": 18743,
-      "y": 5659.28,
+      "x": 17869.6,
+      "y": 5440.52,
       "ascendancyId": "Huntress1",
       "stats": [
         "12% increased [Accuracy] Rating"
       ],
       "out": [
-        "9294"
+        "41008"
       ]
-    },
-    "9294": {
-      "id": "AscendancyHuntress1Notable1",
-      "name": "Critical Strike",
-      "x": 18386,
-      "y": 5659.28,
-      "ascendancyId": "Huntress1",
-      "isNotable": true,
-      "stats": [
-        "Chance to [Hit] with [Attack|Attacks] can [ExceedChance|exceed 100%]\nGain additional [Critical|Critical Hit] Chance equal to 25% of excess chance to [Hit] with [Attack|Attacks]"
-      ],
-      "out": []
     },
     "2702": {
       "id": "AscendancyHuntress1Small9",
@@ -62,6 +38,228 @@
       "isNotable": true,
       "stats": [
         "[LifeLeech|Life Leech] recovers based on your [ElementalDamage|Elemental] damage as well as [Physical] damage"
+      ],
+      "out": []
+    },
+    "5563": {
+      "id": "AscendancyHuntress1Small7",
+      "name": "Flask Recovery",
+      "x": 19778.6,
+      "y": 5152.57,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "20% increased Life and Mana Recovery from [Flask|Flasks]"
+      ],
+      "out": [
+        "47312"
+      ]
+    },
+    "6109": {
+      "id": "AscendancyHuntress1Small8",
+      "name": "Evasion",
+      "x": 19517,
+      "y": 5382.8,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "20% increased [Evasion|Evasion Rating]"
+      ],
+      "out": [
+        "63254"
+      ]
+    },
+    "7979": {
+      "id": "AscendancyHuntress1Notable6",
+      "name": "Elemental Surge",
+      "x": 18536.8,
+      "y": 5093.42,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Fire Surge]",
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Cold Surge]",
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Lightning Surge]",
+        "Grants Skill: <underline>{Elemental Surge}"
+      ],
+      "out": [
+        "19233"
+      ],
+      "grantedSkill": {
+        "typeLine": "Elemental Surge",
+        "secDescrText": "Grants your weapon [Surge|Surges]. Non-[Melee] [Projectile] [Attack|Attacks] with that weapon Consume [Surge|Surges] to cause the [Projectile|Projectiles] fired to explode at the end of their flight."
+      }
+    },
+    "9294": {
+      "id": "AscendancyHuntress1Notable1",
+      "name": "Critical Strike",
+      "x": 18386,
+      "y": 5659.28,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "Chance to [Hit] with [Attack|Attacks] can [ExceedChance|exceed 100%]\nGain additional [Critical|Critical Hit] Chance equal to 25% of excess chance to [Hit] with [Attack|Attacks]"
+      ],
+      "out": [
+        "528"
+      ]
+    },
+    "19233": {
+      "id": "AscendancyHuntress1Small6",
+      "name": "Elemental Damage",
+      "x": 17979.2,
+      "y": 5031.73,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "12% increased [ElementalDamage|Elemental Damage]"
+      ],
+      "out": [
+        "42441"
+      ]
+    },
+    "35033": {
+      "id": "AscendancyHuntress1Small3",
+      "name": "Skill Speed",
+      "x": 18769.2,
+      "y": 5458.94,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "4% increased [SkillSpeed|Skill Speed]"
+      ],
+      "out": [
+        "55796"
+      ]
+    },
+    "35187": {
+      "id": "AscendancyHuntress1Notable4",
+      "name": "In for the Kill",
+      "x": 17068.2,
+      "y": 5003.15,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "20% increased Movement Speed while an enemy with an [RevealWeakness|Open Weakness] is in your [Presence]",
+        "40% increased [SkillSpeed|Skill Speed] while an enemy with an [RevealWeakness|Open Weakness] is in your [Presence]"
+      ],
+      "out": []
+    },
+    "41008": {
+      "id": "AscendancyHuntress1Notable2",
+      "name": "Penetrate",
+      "x": 17403,
+      "y": 5239.3,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "[Attack|Attacks] using your Weapons have Added [Physical] Damage equal\nto 25% of the [Accuracy] Rating on the Weapon"
+      ],
+      "out": []
+    },
+    "41736": {
+      "id": "AscendancyHuntress1Start",
+      "name": "Amazon",
+      "x": 19517,
+      "y": 5659.29,
+      "ascendancyId": "Huntress1",
+      "isAscendancyStart": true,
+      "stats": [],
+      "out": [
+        "46071",
+        "35033",
+        "5563",
+        "60662",
+        "2702",
+        "6109"
+      ]
+    },
+    "42441": {
+      "id": "AscendancyHuntress1Notable5",
+      "name": "Surging Avatar",
+      "x": 17473,
+      "y": 4968.58,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Fire Surge]",
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Cold Surge]",
+        "When you Consume a [Charges|Charge], [Trigger] Elemental Surge to gain 1 [Surge|Lightning Surge]"
+      ],
+      "out": []
+    },
+    "43095": {
+      "id": "AscendancyHuntress1Small4_",
+      "name": "Skill Speed",
+      "x": 17635.2,
+      "y": 5155.06,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "4% increased [SkillSpeed|Skill Speed]"
+      ],
+      "out": [
+        "35187"
+      ]
+    },
+    "46071": {
+      "id": "AscendancyHuntress1Small1",
+      "name": "Accuracy",
+      "x": 18743,
+      "y": 5659.28,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "12% increased [Accuracy] Rating"
+      ],
+      "out": [
+        "9294"
+      ]
+    },
+    "47312": {
+      "id": "AscendancyHuntress1Notable7",
+      "name": "Azmeri Brew",
+      "x": 19610.8,
+      "y": 4802.21,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "Life [Flask|Flasks] also recover Mana\nMana [Flask|Flasks] also recover Life"
+      ],
+      "out": []
+    },
+    "55796": {
+      "id": "AscendancyHuntress1Notable3",
+      "name": "Predatory Instinct",
+      "x": 18202.2,
+      "y": 5307,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "[RevealWeakness|Reveal] [Weakness|Weaknesses] against [Rarity|Rare and Unique] enemies",
+        "25% more damage against enemies with an [RevealWeakness|Open Weakness]"
+      ],
+      "out": [
+        "43095"
+      ]
+    },
+    "60662": {
+      "id": "AscendancyHuntress1Small5",
+      "name": "Elemental Damage",
+      "x": 18846.7,
+      "y": 5272.28,
+      "ascendancyId": "Huntress1",
+      "stats": [
+        "12% increased [ElementalDamage|Elemental Damage]"
+      ],
+      "out": [
+        "7979"
+      ]
+    },
+    "63254": {
+      "id": "AscendancyHuntress1Notable8",
+      "name": "Stalking Panther",
+      "x": 19517,
+      "y": 5152.57,
+      "ascendancyId": "Huntress1",
+      "isNotable": true,
+      "stats": [
+        "[Evasion] Rating from Equipped Helmet, Gloves and Boots is doubled",
+        "[Evasion] Rating from Equipped Body Armour is halved"
       ],
       "out": []
     }

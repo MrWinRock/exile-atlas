@@ -38,3 +38,29 @@ test("compare Amazon, resolve Spirit shortfall and export a separate trigger dra
   expect(draft.passives).toHaveLength(4);
   expect(draft.skills[2].id).toBe("Metadata/Items/Gems/SkillGemCastOnCritical");
 });
+test("coverage and independent ascendancy previews", async ({ page }) => {
+  await page.route("**/api/tree", (r) =>
+    r.fulfill({ json: { revision: "other", nodes: [], classes: [], edges: [] } }),
+  );
+  await page.goto("/builds");
+  await page.getByRole("button", { name: "Explore builds" }).click();
+  await page.getByText(/Partial coverage · 2 of 27/).click();
+  await expect(page.getByText("19 / 19", { exact: true })).toBeVisible();
+  await expect(page.getByText("No direct nodes")).toBeVisible();
+  await page.getByLabel(/Compare Amazon/).check();
+  const card = page.getByRole("article").filter({ hasText: "Precision Hunter" });
+  await card.getByText("Gameplay and point order").click();
+  await card.getByRole("button", { name: "Preview Amazon allocations" }).click();
+  const region = page.getByRole("region", { name: "Amazon reference" });
+  await expect(region.getByRole("article")).toHaveCount(19);
+  await expect(region.getByText("4 paid points · 4 allocated")).toBeVisible();
+  await region.getByRole("button", { name: /Allocate .*Penetrate$/ }).click();
+  await expect(region.getByText("6 paid points · 6 allocated")).toBeVisible();
+  await region.getByLabel("Preview skill").selectOption("Spark");
+  await expect(region.getByRole("list").getByText(/added weapon attack damage/)).toBeVisible();
+  const pick = page.getByLabel("Preview ascendancy");
+  await pick.selectOption("Blood Mage");
+  await expect(page.getByText("0 paid points · 0 allocated")).toBeVisible();
+  await pick.selectOption("Amazon");
+  await expect(region.getByText("6 paid points · 6 allocated")).toBeVisible();
+});

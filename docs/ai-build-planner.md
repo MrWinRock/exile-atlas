@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 3 complete with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4 in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 18 Blood Mage nodes, 19 Amazon nodes and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4 — Expand reviewed ascendancy, weapon and skill coverage. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4 — Add another reviewed weapon family with compatible skills and an export test. Continue expanding the remaining 25 named ascendancies. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -15,9 +15,17 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - Open **Check weapon and support** within the reader. The [reviewed catalogue](../src/lib/build-catalogue.ts) covers two daggers, one wand, four gems and two supports. Checks assume available sockets and support capacity. Treat missing stats as incomplete. The physicalLeech flag only describes a potential source for a particular mode. It cannot establish sustained recovery.
 - To refresh the catalogue, verify metadata IDs against the pinned PoB gameId fields and bases linked below, including [wands](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/wand.lua). Compare [Rapid Casting I](https://poe2db.tw/us/Rapid_Casting_I) and [Life Leech I](https://poe2db.tw/us/Life_Leech_I) eligibility and the four linked skill pages' Level Effect tables through gem level 20. Recheck alternate modes, update catalogueVersion and rerun [catalogue tests](../tests/build-catalogue.test.ts). Do not extrapolate attribute curves to other skills.
 - [Phase 2 comparison](../src/components/build-ideas.tsx) ranks [three reviewed recipes](../src/lib/build-ideas.ts) by goal, then preferred weapon. Locks filter options. Character fields are optional. Each recipe assumes four paid points, minimum gem ranks and support capacity. Saving adds an independent draft in Your library. Preview allocations replaces only the temporary node preview.
-- **Compare Amazon with Blood Mage** holds weapon and skills fixed. The [Amazon subset](../src/lib/amazon-reference.json) comes from the same GGG commit as Blood Mage and includes only the four-point Critical Strike and Mystic Harvest paths. Refresh both subsets together. [Amazon mechanics](https://poe2db.tw/us/Amazon) depend on excess attack hit chance and an existing leech source.
+- **Compare Amazon with Blood Mage** holds weapon and skills fixed. The [Amazon subset](../src/lib/amazon-reference.json) comes from the same GGG commit as Blood Mage and includes all 19 Amazon nodes. The comparison uses the four-point Critical Strike and Mystic Harvest paths. Refresh both subsets together. [Amazon mechanics](https://poe2db.tw/us/Amazon) depend on excess attack hit chance and an existing leech source.
 - **Check Cast on Critical** uses the [unmodified level 14 reservation](https://poe2db.tw/us/Cast_on_Critical) and the pinned PoB gem ID. [Reservation checks](../src/lib/spirit-check.ts) require level 58, 103 Int and 100 Spirit after existing reservations. They apply to the optional dagger variant alone. The draft records Spark and the trigger separately with manual socketing instructions. Reservation modifiers, trigger frequency and sustainable costs remain unverified.
-- Verified with 362 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 12 production desktop/mobile checks for build-intent, amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+- Phase 2 was verified with 362 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 12 production desktop/mobile checks for build-intent, amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+
+### Phase 4 progress
+
+Verified the first expansion with 368 passing unit tests, 14 production desktop and mobile checks, ESLint on changed TypeScript files and a successful production build.
+
+- Open **Partial coverage** above the recommendations. The [pinned inventory](../src/lib/ascendancy-coverage.json) lists 27 named ascendancies. Two have node explanations for the current skill catalogue. The totals include starts and connectors. Abyssal Lich has no nodes directly assigned to its ID in this export. Unreviewed ascendancies have no ranked examples.
+- Change **Preview ascendancy** in the node reader, or choose **Preview Amazon allocations** under **Gameplay and point order** in the dagger comparison. Each ascendancy keeps its own temporary allocation. [Amazon explanations](../src/lib/amazon.ts) distinguish attack accuracy, weapon damage, elemental leech and conditional effects. Surging Avatar stacking remains unverified.
+- Refresh Blood Mage first, then run `bun run scripts/refresh-ascendancies.ts` from the repository root. It fetches the same GGG commit and regenerates Amazon and the coverage report. Compare stats, paths and granted skills against each explanation before updating the patch label. Run the [reader tests](../tests/amazon-reader.test.ts), compatibility tests and [browser export checks](../e2e/amazon-spirit.spec.ts) again.
 
 ### Phase 3 setup and handoff
 
@@ -48,6 +56,7 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [x] Add an optional model for editable preferences, grounded recipe explanations and follow-up changes with local fallback.
 - [x] Benchmark live Ollama interpretation and verify live Redis quota enforcement.
 - [ ] Before hosted rollout, evaluate the selected cloud model and measure billing.
+- [x] Expand the Amazon reader and show patch coverage before recommendations.
 - [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
 
 ### Follow-up backlog

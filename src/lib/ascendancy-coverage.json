@@ -1,0 +1,168 @@
+{
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "revision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
+  "rows": [
+    {
+      "base": "Witch",
+      "id": "Witch1",
+      "name": "Infernalist",
+      "count": 23
+    },
+    {
+      "base": "Witch",
+      "id": "Witch2",
+      "name": "Blood Mage",
+      "count": 18
+    },
+    {
+      "base": "Witch",
+      "id": "Witch3",
+      "name": "Lich",
+      "count": 19
+    },
+    {
+      "base": "Witch",
+      "id": "Witch3b",
+      "name": "Abyssal Lich",
+      "count": 0
+    },
+    {
+      "base": "Ranger",
+      "id": "Ranger1",
+      "name": "Deadeye",
+      "count": 17
+    },
+    {
+      "base": "Ranger",
+      "id": "Ranger3",
+      "name": "Pathfinder",
+      "count": 17
+    },
+    {
+      "base": "Duelist",
+      "id": "Duelist1",
+      "name": "Master at Arms",
+      "count": 37
+    },
+    {
+      "base": "Duelist",
+      "id": "Duelist2",
+      "name": "Knight",
+      "count": 16
+    },
+    {
+      "base": "Shadow",
+      "id": "Shadow1",
+      "name": "Assassin",
+      "count": 18
+    },
+    {
+      "base": "Shadow",
+      "id": "Shadow2",
+      "name": "Infiltrator",
+      "count": 19
+    },
+    {
+      "base": "Warrior",
+      "id": "Warrior1",
+      "name": "Titan",
+      "count": 17
+    },
+    {
+      "base": "Warrior",
+      "id": "Warrior2",
+      "name": "Warbringer",
+      "count": 17
+    },
+    {
+      "base": "Warrior",
+      "id": "Warrior3",
+      "name": "Smith of Kitava",
+      "count": 24
+    },
+    {
+      "base": "Sorceress",
+      "id": "Sorceress1",
+      "name": "Stormweaver",
+      "count": 21
+    },
+    {
+      "base": "Sorceress",
+      "id": "Sorceress2",
+      "name": "Chronomancer",
+      "count": 17
+    },
+    {
+      "base": "Sorceress",
+      "id": "Sorceress3",
+      "name": "Disciple of Varashta",
+      "count": 23
+    },
+    {
+      "base": "Huntress",
+      "id": "Huntress1",
+      "name": "Amazon",
+      "count": 19
+    },
+    {
+      "base": "Huntress",
+      "id": "Huntress2",
+      "name": "Spirit Walker",
+      "count": 18
+    },
+    {
+      "base": "Huntress",
+      "id": "Huntress3",
+      "name": "Ritualist",
+      "count": 19
+    },
+    {
+      "base": "Mercenary",
+      "id": "Mercenary1",
+      "name": "Tactician",
+      "count": 21
+    },
+    {
+      "base": "Mercenary",
+      "id": "Mercenary2",
+      "name": "Witchhunter",
+      "count": 17
+    },
+    {
+      "base": "Mercenary",
+      "id": "Mercenary3",
+      "name": "Gemling Legionnaire",
+      "count": 17
+    },
+    {
+      "base": "Monk",
+      "id": "Monk1",
+      "name": "Martial Artist",
+      "count": 17
+    },
+    {
+      "base": "Monk",
+      "id": "Monk2",
+      "name": "Invoker",
+      "count": 20
+    },
+    {
+      "base": "Monk",
+      "id": "Monk3",
+      "name": "Acolyte of Chayula",
+      "count": 21
+    },
+    {
+      "base": "Druid",
+      "id": "Druid1",
+      "name": "Oracle",
+      "count": 17
+    },
+    {
+      "base": "Druid",
+      "id": "Druid2",
+      "name": "Shaman",
+      "count": 17
+    }
+  ]
+}

@@ -19,18 +19,36 @@ import { Button, Badge } from "./ui";
 import { BuildIdeas } from "./build-ideas";
 import { SkillCheck } from "./skill-check";
 
-const rows = reference.nodes
-  .map((node) => {
-    const path = preview(emptyPreview, node.hash);
-    return { node, path, cost: points(path) };
-  })
-  .sort((a, b) => a.path.shared.length - b.path.shared.length);
-const names = (ids: string[]) =>
-  ids.map((id) => reference.nodes.find((n) => n.hash === id)?.name).join(" → ");
+import { amazonTree, amazonPoints, amazonPreview, explainAmazon } from "@/lib/amazon";
 
+function makeReader(
+  reference: Tree,
+  preview: typeof amazonPreview,
+  points: typeof amazonPoints,
+  explain: typeof explainAmazon,
+) {
+  const rows = reference.nodes
+    .map((node) => {
+      const path = preview(emptyPreview, node.hash);
+      return { node, path, cost: points(path) };
+    })
+    .sort((a, b) => a.path.shared.length - b.path.shared.length);
+  const names = (ids: string[]) =>
+    ids.map((id) => reference.nodes.find((n) => n.hash === id)?.name).join(" → ");
+
+  return { rows, names, preview, points, explain };
+}
+const readers = {
+  "Blood Mage": makeReader(reference, preview, points, explain),
+  Amazon: makeReader(amazonTree, amazonPreview, amazonPoints, explainAmazon),
+};
 export function BloodMageReader() {
   const [skill, setSkill] = useState<Skill>("Blade Vortex");
-  const [plan, setPlan] = useState(emptyPreview);
+  const [selected, select] = useState<keyof typeof readers>("Blood Mage");
+  const [plans, setPlans] = useState({ "Blood Mage": emptyPreview, Amazon: emptyPreview });
+  const plan = plans[selected];
+  const setPlan = (next: typeof emptyPreview) => setPlans((old) => ({ ...old, [selected]: next }));
+  const { rows, names, preview, points, explain } = readers[selected];
   const { data, isFetching } = useQuery({
     queryKey: ["tree"],
     queryFn: () => api<Tree>("tree"),
@@ -40,18 +58,35 @@ export function BloodMageReader() {
   return (
     <>
       <BuildIdeas
-        inspect={(next, mainSkill) => {
+        revision={revisionStatus(data?.revision)}
+        inspect={(next, mainSkill, amazon) => {
+          const target = amazon ? "Amazon" : "Blood Mage";
+          select(target);
           setSkill(mainSkill);
-          setPlan(next);
+          setPlans((old) => ({ ...old, [target]: next }));
           document.getElementById("allocation-preview")?.scrollIntoView({ block: "center" });
         }}
       />
-      <section className="panel mb-5 p-5" aria-label="Blood Mage reference">
+      <section className="panel mb-5 p-5" aria-label={selected + " reference"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="eyebrow">Witch / Ascendancy preview</div>
-            <h2 className="text-2xl">Blood Mage</h2>
+            <div className="eyebrow">
+              {selected === "Amazon" ? "Huntress" : "Witch"} / Ascendancy preview
+            </div>
+            <h2 className="text-2xl">{selected}</h2>
           </div>
+          <label className="flex items-center gap-3">
+            Ascendancy
+            <select
+              aria-label="Preview ascendancy"
+              value={selected}
+              onChange={(e) => select(e.target.value as keyof typeof readers)}
+            >
+              {Object.keys(readers).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
           <label className="flex items-center gap-3">
             Skill
             <select
@@ -66,8 +101,9 @@ export function BloodMageReader() {
           </label>
         </div>
         <p className="my-3 max-w-3xl">
-          Spend life alongside mana and recover it through remnants or leech. Spell hits can gain
-          leech and base critical chance. Dagger attacks need their own recovery source.
+          {selected === "Amazon"
+            ? "Build accuracy for weapon attacks, exploit open weaknesses or spend charges for projectile surges. Mystic Harvest needs a separate leech source."
+            : "Spend life alongside mana and recover it through remnants or leech. Spell hits can gain leech and base critical chance. Dagger attacks need their own recovery source."}
         </p>
         <div className="flex flex-wrap gap-3 items-center">
           <a className="underline" href={source} target="_blank" rel="noreferrer">

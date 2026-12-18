@@ -11,9 +11,8 @@ import {
   type Support,
   type Weapon,
 } from "./build-catalogue";
-import amazon from "./amazon-reference.json";
-import { normalizeTree } from "./tree";
-import { allocatePassive, passiveBudget, buildPassives } from "./passive-plan";
+import { amazonTree, amazonPreview } from "./amazon";
+import { passiveBudget, buildPassives } from "./passive-plan";
 
 export type Goals = {
   preference: "Dagger" | "Wand";
@@ -96,7 +95,6 @@ const recipes: Recipe[] = [
   },
 ];
 
-const amazonTree = normalizeTree(amazon);
 const daggerRecipe = recipes.find((recipe) => recipe.focus === "Dagger combat")!;
 const amazonRecipe: Recipe = {
   ...daggerRecipe,
@@ -120,10 +118,7 @@ export function compareIdeas(goals: Goals) {
     const tree = recipe.amazon ? amazonTree : reference;
     const ascendancy = recipe.amazon ? "Huntress1" : "Witch2";
     const plan = targets.reduce(
-      (current, id) =>
-        recipe.amazon
-          ? allocatePassive(tree, amazon.classIndex, ascendancy, current, 0, id).plan
-          : preview(current, id),
+      (current, id) => (recipe.amazon ? amazonPreview(current, id) : preview(current, id)),
       emptyPreview,
     );
     const cost = passiveBudget(tree, plan).ascendancy;

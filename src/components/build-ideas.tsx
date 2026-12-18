@@ -9,7 +9,16 @@ import { type PassivePlan } from "@/lib/passive-plan";
 import { BuildPrompt } from "./build-prompt";
 import { Badge, Button } from "./ui";
 
-export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Skill) => void }) {
+import { coverage, covered } from "@/lib/planner-coverage";
+import { source } from "@/lib/blood-mage";
+
+export function BuildIdeas({
+  inspect,
+  revision,
+}: {
+  revision: string;
+  inspect: (plan: PassivePlan, skill: Skill, amazon: boolean) => void;
+}) {
   const [reset, setReset] = useState(0);
   const [goals, setGoals] = useState(initialGoals);
   const [saved, setSaved] = useState<{ id: string; name: string }>();
@@ -31,6 +40,33 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
         These examples use starting gem ranks and assume available sockets and support capacity.
         Check life costs in game.
       </p>
+      <details className="my-3 rounded-lg border border-[var(--line)] p-3 text-sm">
+        <summary className="cursor-pointer text-[var(--accent)]">
+          Partial coverage · {covered} of {coverage.length} ascendancies reviewed · {revision}
+        </summary>
+        <p className="my-2">
+          Only reviewed examples enter the comparison. Amazon is available in dagger comparison.
+          Counts include starts and connectors. Unreviewed interactions remain unknown.
+        </p>
+        <a className="underline" href={source} target="_blank" rel="noreferrer">
+          GGG 1.0.0 preview export
+        </a>
+        <ul className="mt-2 grid gap-x-6 sm:grid-cols-2">
+          {coverage.map((row) => (
+            <li
+              className="flex justify-between gap-2 border-t border-[var(--line)] py-1"
+              key={row.id}
+            >
+              <span>
+                {row.base} / {row.name}
+              </span>
+              <span className={row.reviewed ? "text-[var(--accent)]" : "text-[var(--muted)]"}>
+                {row.count ? row.reviewed + " / " + row.count : "No direct nodes"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
       <BuildPrompt key={reset} goals={goals} change={setGoals} />
       {goals.preferredSkill && !ideas.some((idea) => idea.skillMatch) && (
         <p role="status">
@@ -268,20 +304,12 @@ export function BuildIdeas({ inspect }: { inspect: (plan: PassivePlan, skill: Sk
                 </p>
                 <p>{idea.gear}</p>
                 <p>{idea.path}</p>
-                {idea.amazon ? (
-                  <a
-                    className="underline"
-                    href="https://poe2db.tw/us/Amazon"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Amazon node reference
-                  </a>
-                ) : (
-                  <Button variant="secondary" onClick={() => inspect(idea.plan, idea.links[0][0])}>
-                    Preview allocations
-                  </Button>
-                )}
+                <Button
+                  variant="secondary"
+                  onClick={() => inspect(idea.plan, idea.links[0][0], !!idea.amazon)}
+                >
+                  {idea.amazon ? "Preview Amazon allocations" : "Preview allocations"}
+                </Button>
               </div>
             </details>
             <Button
