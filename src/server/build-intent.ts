@@ -52,19 +52,21 @@ export async function interpretPrompt(
 
 // Reserve before dispatch. Count failed calls too. Redis coordinates all web replicas.
 const reserveScript = `
+if tonumber(redis.call('GET',KEYS[1]) or 0)>=4 then return 0 end
+if tonumber(redis.call('GET',KEYS[2]) or 0)>=tonumber(ARGV[1]) then return 0 end
 local visitor=redis.call('INCR',KEYS[1])
 if visitor==1 then redis.call('EXPIRE',KEYS[1],120) end
-if visitor>4 then return 0 end
+
 local total=redis.call('INCR',KEYS[2])
 if total==1 then redis.call('EXPIRE',KEYS[2],172800) end
-if total>tonumber(ARGV[1]) then return 0 end
+
 return 1`;
-export async function reserveCall(request: Request, limit: number) {
+export async function reserveCall(request: Request, limit: number, now = Date.now()) {
   const redis = await connectedRedis();
   if (!redis) return false;
   const ip = request.headers.get("x-real-ip") ?? "";
   const visitor = process.env.TRUST_PROXY === "true" && isIP(ip) ? fingerprint(ip) : "direct";
-  const now = Date.now();
+
   return (
     (await redis.eval(
       reserveScript,

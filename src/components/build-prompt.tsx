@@ -38,14 +38,21 @@ export function BuildPrompt({ goals, change }: { goals: Goals; change: (goals: G
     job.current = controller;
     setBusy(true);
     try {
-      const result = await api<{ intent?: unknown; reason?: string }>("build-intent", {
-        method: "POST",
-        body: JSON.stringify({ prompt }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
-      });
+      const result = await api<{ intent?: unknown; reason?: string; provider?: string }>(
+        "build-intent",
+        {
+          method: "POST",
+          body: JSON.stringify({ prompt }),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(36000)]),
+        },
+      );
       if (controller.signal.aborted) return;
       const parsed = intentSchema.safeParse(result.intent);
-      if (parsed.success) setProposal({ source: "OpenAI", intent: parsed.data });
+      if (parsed.success)
+        setProposal({
+          source: result.provider === "ollama" ? "Ollama" : "OpenAI",
+          intent: parsed.data,
+        });
       else
         setProposal({
           intent: localIntent(prompt),
@@ -100,12 +107,12 @@ export function BuildPrompt({ goals, change }: { goals: Goals; change: (goals: G
               setOnline(e.target.checked);
             }}
           />
-          Use OpenAI for this request
+          Use AI for this request
         </label>
       </div>
       <p className="text-sm text-[var(--muted)]">
         {online
-          ? "Only your request text is sent for interpretation. Leave out private information. Local rules take over if unavailable."
+          ? "Only the request text goes to the configured provider (Ollama or OpenAI). Leave out private information. Local rules take over if unavailable."
           : "Local rules run in your browser. Try a weapon, skill, playstyle or “fewer buttons”."}{" "}
         Locks and character stats stay under your control.
       </p>

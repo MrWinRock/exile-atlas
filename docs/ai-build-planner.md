@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 3 in progress.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. Review requests locally or opt into server-side interpretation. Model responses were simulated in tests. No in-game validation yet.
+**Phase 3 complete with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Three rule-based Blood Mage recipes can be compared and saved. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 3 — Compare local and hosted interpretation on a reviewed prompt set. Measure latency, token use and accuracy with a configured test provider. Exercise quotas with a live Redis instance. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4 — Expand reviewed ascendancy, weapon and skill coverage. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -28,6 +28,13 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - Each hosted review sends only the current prompt plus fixed instructions and schema. Do not paste sensitive material. The request sets `store: false`. Input is limited to 500 characters and output to 160 tokens. The shared Redis counter caps attempted requests per UTC day, including failed calls. This is a request limit, not a dollar budget. Four calls per minute are allowed per trusted proxy address, or shared by all direct visitors. Keep `TRUST_PROXY` off unless the proxy overwrites X-Real-IP.
 - [Route](../src/app/api/build-intent/route.ts) errors, unavailable Redis, disabled credentials, timeouts and unsupported output leave the local preview available. No raw model output, prompts or credentials are saved in drafts. [Unit tests](../tests/build-intent.test.ts) exercise validation and simulated provider results. [Browser tests](../e2e/build-intent.spec.ts) cover explicit review, follow-ups and recovery.
 
+### Phase 3 live verification
+
+- Run Ollama on the web server's loopback interface and pull `qwen3:4b`. Set `BUILD_AI_PROVIDER=ollama`, `BUILD_OLLAMA_PORT=11434` (or the local port), a positive daily limit, Redis URL and exact app origin. Restart the web server and select **Use AI for this request**. The [adapter](../src/server/ollama.ts) limits generation to 128 tokens and 30 seconds. It rejects incomplete or invalid replies and drops unsupported weapon suggestions. No key or automatic paid fallback is involved.
+- Run `bun run scripts/benchmark-build-intent.ts` to test Ollama directly outside the web quota. Qwen3 4B ran entirely on GPU. Across 18 synthetic English prompts, local rules matched 13, raw Qwen matched 17 and validated output matched 18. The guard suppressed a dagger suggested for a bow request. The warm run took 455 ms median per request and used 9,788 input and 549 output tokens in total with no API charge. These small development fixtures were used during tuning. Review every suggestion.
+- In a separate shell set `REDIS_URL=redis://127.0.0.1:16387/15` for an isolated Redis (adjust port) and run `bun run scripts/verify-build-quota.ts`. Redis 7 admitted 4 of 16 concurrent attempts per visitor, allowed the next minute, enforced 7 total across visitors and reset at a simulated UTC day boundary. Untrusted IP headers shared one bucket. Rejections consumed no extra quota. Visitor and daily keys expire after 120 and 172,800 seconds respectively. The script uses synthetic time and leaves keys to expire.
+- A production build on loopback returned Hybrid, Dagger and Bonestorm via live Ollama, then returned the budget fallback on request two with a one-call cap. All 365 unit tests and 12 desktop/mobile planner checks passed in their normal environments. Browser tests simulate provider responses. OpenAI remains unverified live. Gemini has no adapter yet.
+
 ## Start here · AI Build Planner
 
 **First priority** — Help players discover builds beyond class stereotypes, compare several ideas, then save and edit one. Begin with Witch → Blood Mage and a preference for dagger skills, high critical chance and life recovery.
@@ -39,7 +46,8 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [x] Save the chosen build as a new editable draft. Verify reload, comparison and `.build` export.
 - [x] Compare the same dagger setup across Blood Mage and Amazon and validate optional Spirit reservations before saving a separate variant.
 - [x] Add an optional model for editable preferences, grounded recipe explanations and follow-up changes with local fallback.
-- [ ] Benchmark hosted interpretation and verify live quota enforcement before wider rollout.
+- [x] Benchmark live Ollama interpretation and verify live Redis quota enforcement.
+- [ ] Before hosted rollout, evaluate the selected cloud model and measure billing.
 - [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
 
 ### Follow-up backlog

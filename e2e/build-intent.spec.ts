@@ -37,7 +37,7 @@ test("review locally, apply a follow-up and keep the weapon lock on provider fai
   expect(prompts).toHaveLength(0);
   await panel.getByLabel("Lock weapon").check();
   await panel.getByLabel("Build level").fill("57");
-  await panel.getByLabel(/Use OpenAI/).check();
+  await panel.getByLabel(/Use AI/).check();
   await box.fill("switch to throwing knives");
   await review.click();
   await expect(panel.getByText(/Dagger lock kept/)).toBeVisible();
@@ -45,7 +45,7 @@ test("review locally, apply a follow-up and keep the weapon lock on provider fai
   expect(prompts).toEqual([{ prompt: "switch to throwing knives" }]);
   await expect(first).toContainText("Vampire Assassin");
   await expect(panel.getByLabel("Build level")).toHaveValue("57");
-  await panel.getByLabel(/Use OpenAI/).check();
+  await panel.getByLabel(/Use AI/).check();
   await box.fill("fewer buttons");
   await review.click();
   await expect(panel.getByText(/AI unavailable/)).toBeVisible();

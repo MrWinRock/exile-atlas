@@ -1,3 +1,4 @@
+import { interpretOllama } from "@/server/ollama";
 import { requestSchema } from "@/lib/build-intent";
 import { getConfig } from "@/server/config";
 import { assertSameOrigin, ApiError, errorResponse } from "@/server/responses";
@@ -36,15 +37,20 @@ export async function POST(request: Request) {
   } catch (error) {
     return errorResponse(error);
   }
+  const provider = process.env.BUILD_AI_PROVIDER || "openai";
   const key = process.env.BUILD_OPENAI_API_KEY;
   const limit = Number(process.env.BUILD_AI_DAILY_LIMIT);
   const local = (reason: string) =>
     Response.json({ reason }, { headers: { "Cache-Control": "no-store" } });
-  if (!key || !Number.isSafeInteger(limit) || limit <= 0) return local("disabled");
+  if (!Number.isSafeInteger(limit) || limit <= 0) return local("disabled");
+  if (provider !== "ollama" && (provider !== "openai" || !key)) return local("disabled");
   try {
     if (!(await reserveCall(request, limit))) return local("budget");
-    const intent = await interpretPrompt(prompt, key, request.signal);
-    return Response.json({ intent }, { headers: { "Cache-Control": "no-store" } });
+    const intent =
+      provider === "ollama"
+        ? (await interpretOllama(prompt, request.signal)).intent
+        : await interpretPrompt(prompt, key!, request.signal);
+    return Response.json({ intent, provider }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return local("unavailable");
   }
