@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4A in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4A complete. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4A — Import skill effects, rank requirements and support restrictions before search. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4B — Index the verified snapshot for cross-class retrieval. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -21,7 +21,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Phase 4 redesign · dynamic build discovery
 
-**Current work — 4A, automatic game data ingestion.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+**Next — 4B, searchable mechanics.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
 
 Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
 
@@ -39,12 +39,24 @@ Use Monk, Warrior and Sorceress with quarterstaves, maces and caster weapons as 
 
 ### 4A checkpoint · verified ingestion
 
-Run `bun run planner:ingest` from the repository root. It reads 15 pinned files and verifies source and output SHA-256 checksums before replacing `data/planner/1.0.0/snapshot.json`. An offline replay using `bun run planner:ingest --offline` produced identical output. The raw cache and derived snapshot stay local. The repository tracks the importer and reviewed lock.
+Run `bun run planner:ingest` from the repository root. It reads 23 pinned files and verifies source and output SHA-256 checksums before replacing `data/planner/1.0.0/snapshot.json`. An offline replay using `bun run planner:ingest --offline` produced identical output. The raw cache and derived snapshot stay local. The repository tracks the importer and reviewed lock.
 
 - 12 class records, 27 named ascendancies, 5,593 passive records and 506 nodes assigned directly to named ascendancies. Abyssal Lich has no direct records under its own ID.
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
-- Next in 4A, ingest skill effect restrictions, per-rank requirements and support constraints. Test the joins against the reviewed catalogue and the Monk, Warrior and Sorceress cases before indexing. Current recommendations still use reviewed templates.
+
+### Phase 4A complete · Phase 4B handoff
+
+The network and offline imports matched the locked digest. The snapshot verifier, 381 unit tests, ESLint and production build passed.
+
+- Schema 2 covers all 1,247 gem primary links, 1,576 unique effects, 1,836 stat sets, 10,646 rank records, 297 effects with explicit weapon lists and 696 support definitions. Source records include hidden and item-granted effects. Counts describe data coverage only.
+- On a fresh checkout of `codex/ai-build-planner`, run `bun run planner:ingest` then `bun run scripts/verify-planner.ts`. Use `bun run planner:ingest --offline` with a populated cache. The verifier checks the output digest, all primary links, ranks, reviewed skill and support IDs, Glacial Cascade, Rolling Slam, Spark and Cast on Critical. Run `bun test tests/planner-import.test.ts` for network-free regression checks.
+- Start 4B with a server-side index over the verified snapshot. Join `gems[].grantedEffectId` and `additionalEffects` to `effects[].id`. Keep game IDs, file, source revision, stat-set index and raw conditions in search results. Test cross-class queries by ID, tag and text, including empty results, ambiguous names and stale hashes. Leave the seven fallback templates intact.
+- Preserve ordered support conditions, exclusions, added types, family and minion flags. Evaluate these in 4C. An absent weapon list is not proof of universal compatibility. Glacial Cascade lists Staff in PoB. Keep the Warstaff subtype for quarterstaves and avoid treating every caster staff as eligible.
+- Use `ranks[].effectRank` to read effect costs and reservations. Three single-rank gems use fixed effect ranks 8 or 20. Character levels are sourced from the effect with zero normalized to one. `pobAttributes` follows the pinned CalcTools formula. Prefer `reviewedAttributes` where present for the six reviewed skills. Other attribute estimates need verification, particularly at low ranks.
+- Eight missing secondary IDs affect nine gems. See `diagnostics.missingAdditionalEffects` in the lock and `unresolved` on each gem. Keep these interactions unknown. One identical Oisin’s Oath definition was collapsed. The importer skips executable Lua hooks, so these facts do not simulate combat. Existing crossbow and Abyssal Lich gaps remain.
+
+[Effect parser](../src/server/game-data/planner-effects.ts) · [Pinned attribute formula](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Modules/CalcTools.lua) · [Glacial Cascade](https://poe2db.tw/us/Glacial_Cascade) · [Rolling Slam](https://poe2db.tw/us/Rolling_Slam) · [Spark](https://poe2db.tw/us/Spark)
 
 For a patch update, run `bun run planner:ingest --stage` after updating the source pins. Compare `data/planner/<patch>/candidate.lock.json` with [the reviewed lock](../scripts/planner-sources.lock.json). Inspect the candidate snapshot and rejected rows before replacing the lock. Staging leaves the verified snapshot intact. Rerun the default import and [ingestion tests](../tests/planner-import.test.ts) after review. Gem attribute weights are source metadata and cannot replace rank-specific requirements.
 
@@ -93,7 +105,7 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [ ] Before hosted rollout, evaluate the selected cloud model and measure billing.
 - [x] Expand the Amazon reader and show patch coverage before recommendations.
 - [x] Add bows, spears, Lightning Arrow, Lightning Spear, Deadeye and Pathfinder with reviewed projectile examples.
-- [x] Verify pinned tree, gem and weapon ingestion online and offline.
+- [x] Verify tree, weapon, gem, effect, rank and support ingestion online and offline.
 - [ ] Complete dynamic discovery and validation through stages 4A–4G.
 
 ### Follow-up backlog

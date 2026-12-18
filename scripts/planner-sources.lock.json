@@ -1,5 +1,21 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "diagnostics": {
+    "duplicates": [
+      "SupportOisinsOathPlayer"
+    ],
+    "missingAdditionalEffects": [
+      "CommandSkeletalSniperPlayer",
+      "CommandSkeletalReaversPlayer",
+      "CommandSkeletalBrutesPlayer",
+      "CommandSkeletalFrostMagePlayer",
+      "CommandSkeletalStormMagePlayer",
+      "CommandSkeletalArsonistPlayer",
+      "CommandDeathFromAbovePlayer",
+      "ConcussiveRunesPlayer"
+    ],
+    "missingLevels": []
+  },
   "patch": "1.0.0",
   "treeCommit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
   "treeRevision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
@@ -79,9 +95,54 @@
       "file": "wand.lua",
       "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/wand.lua",
       "sha256": "6de0dd9862cfc2b40713f29a62b78902f65b99f4e639a81e4ad1668ae6803e8e"
+    },
+    {
+      "file": "act_dex.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/act_dex.lua",
+      "sha256": "dc44a042b5979f89d3c7fc791000324af0cbb4578d2c45d34e334b3f509559e1"
+    },
+    {
+      "file": "act_str.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/act_str.lua",
+      "sha256": "038f31f8e3b7d2d8506d742900a4aa62391d48116c259bd154703efb5f18b1ee"
+    },
+    {
+      "file": "act_int.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/act_int.lua",
+      "sha256": "3b56617bca91bb4b656bd8db25e9ed1bdd53cc8828cf2c8cfe214b06b0f5c666"
+    },
+    {
+      "file": "sup_dex.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/sup_dex.lua",
+      "sha256": "e91ac18bc49973a7016b47465c8ace1cb7ecac362fb45cacc02cd21aa1992652"
+    },
+    {
+      "file": "sup_str.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/sup_str.lua",
+      "sha256": "8705d533b66f3e7d11015322e6944ed857563ede114ab46cb3718083586098ce"
+    },
+    {
+      "file": "sup_int.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/sup_int.lua",
+      "sha256": "231e91fe586468f39b30bb25901595c695d301944286d2217a4d4b59dc963200"
+    },
+    {
+      "file": "other.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/other.lua",
+      "sha256": "7df28949cdf4112ee7bcb9089d80b242e2d122007c1eb571ba799806a82ad6a6"
+    },
+    {
+      "file": "minion.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Skills/minion.lua",
+      "sha256": "cb506cc85bb26364f7d44bec522ace7dfe2e82d1bdb02340fd8468dffbf61ccd"
     }
   ],
   "counts": {
+    "effects": 1576,
+    "supportRules": 696,
+    "weaponRestrictions": 297,
+    "statSets": 1836,
+    "gemRanks": 10646,
     "classes": 12,
     "namedAscendancies": 27,
     "passives": 5593,
@@ -98,5 +159,5 @@
   "rejected": [
     "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium3: base table rejected: Unsupported literal at offset 378"
   ],
-  "snapshotSha256": "dd396554816c7548fd5d3bff16bcbe4bfab1e7a07f07d8896744490aaf3183ee"
+  "snapshotSha256": "b7b2841d4567977be1ab9b5fedc7345f8b6bd988f9c7aeda4b1c92401939d190"
 }

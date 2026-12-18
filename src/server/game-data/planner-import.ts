@@ -59,6 +59,8 @@ const gemSchema = z.object({
   name: text,
   variantId: text.optional(),
   grantedEffectId: text.optional(),
+  grantedEffectDisplayOrder: z.record(text, z.number()).optional(),
+  gemFamily: text.optional(),
   gemType: text.optional(),
   tags: z.record(text, z.boolean()),
   reqStr: z.number().optional(),
@@ -89,7 +91,18 @@ export function parsePlannerGems(source: string) {
       const gem = gemSchema.parse(table[key]);
       if (seen.has(gem.gameId)) throw new Error("Duplicate gem ID " + gem.gameId);
       seen.add(gem.gameId);
-      return { key, ...gem };
+      const fields = table[key] as Record<string, unknown>;
+      const linked = (kind: string) =>
+        Object.entries(fields)
+          .filter(([k]) => new RegExp("^" + kind + "[0-9]+$").test(k))
+          .sort(([a], [b]) => Number(a.slice(kind.length)) - Number(b.slice(kind.length)))
+          .map(([, v]) => text.parse(v));
+      return {
+        key,
+        ...gem,
+        additionalEffects: linked("additionalGrantedEffectId"),
+        additionalStatSets: linked("additionalStatSet"),
+      };
     });
   if (!gems.length) throw new Error("Empty gem catalogue");
   return gems;

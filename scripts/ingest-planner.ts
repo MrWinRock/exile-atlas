@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { joinEffects, parseEffects } from "../src/server/game-data/planner-effects";
 import blood from "../src/lib/blood-mage.json";
 import { catalogueVersion } from "../src/lib/build-catalogue";
 import {
@@ -37,6 +38,17 @@ for (const type of [
   "wand",
 ])
   sources[type + ".lua"] = pob + "Bases/" + type + ".lua";
+export const effectFiles = [
+  "act_dex",
+  "act_str",
+  "act_int",
+  "sup_dex",
+  "sup_str",
+  "sup_int",
+  "other",
+  "minion",
+].map((name) => name + ".lua");
+for (const file of effectFiles) sources[file] = pob + "Skills/" + file;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const folder = "data/planner/" + catalogueVersion.patch;
 const lock = "scripts/planner-sources.lock.json";
@@ -53,16 +65,20 @@ async function atomic(file: string, content: string) {
 
 export function buildSnapshot(files: Record<string, string>) {
   const tree = parsePlannerTree(files["tree.json"]);
-  const gems = parsePlannerGems(files["Gems.lua"]);
+  const { gems, effects, diagnostics, counts } = joinEffects(
+    effectFiles.flatMap((file) => parseEffects(file, files[file])),
+    parsePlannerGems(files["Gems.lua"]),
+  );
   const bases = Object.keys(sources)
-    .filter((k) => k.endsWith(".lua") && k !== "Gems.lua")
+    .filter((k) => k.endsWith(".lua") && k !== "Gems.lua" && !effectFiles.includes(k))
     .map((file) => parsePlannerWeapons(file, files[file]));
   const weapons = bases.flatMap((b) => b.weapons);
   const rejected = bases.flatMap((b) => b.rejected);
   if (new Set(weapons.map((w) => w.id)).size !== weapons.length)
     throw new Error("Duplicate weapon across files");
   const metadata = {
-    schema: 1,
+    schema: 2,
+    diagnostics,
     patch: catalogueVersion.patch,
     treeCommit: blood.commit,
     treeRevision: blood.revision,
@@ -73,6 +89,7 @@ export function buildSnapshot(files: Record<string, string>) {
       sha256: hash(files[file]),
     })),
     counts: {
+      ...counts,
       classes: tree.classes.length,
       namedAscendancies: tree.ascendancies.length,
       passives: tree.nodes.length,
@@ -86,7 +103,7 @@ export function buildSnapshot(files: Record<string, string>) {
     missingDirectNodes: tree.ascendancies.filter((a) => !a.directNodes).map((a) => a.id),
     rejected,
   };
-  const content = JSON.stringify({ metadata, ...tree, gems, weapons }) + "\n";
+  const content = JSON.stringify({ metadata, ...tree, gems, effects, weapons }) + "\n";
   return { content, manifest: { ...metadata, snapshotSha256: hash(content) } };
 }
 

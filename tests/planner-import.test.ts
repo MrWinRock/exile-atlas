@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readFile, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSnapshot, publish } from "../scripts/ingest-planner";
+import { joinEffects, parseEffects } from "../src/server/game-data/planner-effects";
+import { buildSnapshot, publish, effectFiles } from "../scripts/ingest-planner";
 import lock from "../scripts/planner-sources.lock.json";
 import {
   parsePlannerGems,
@@ -33,7 +34,7 @@ const tree = JSON.stringify({
   },
 });
 const gems =
-  'return {\n\t["shared"] = {name="A",gameId="one",tags={support=true}},\n\t["shared"] = {name="B",gameId="two",tags={grants_active_skill=true,support=true}},\n}';
+  'return {\n\t["shared"] = {name="A",gameId="one",grantedEffectId="Test0",additionalGrantedEffectId1="Missing",naturalMaxLevel=1,tags={support=true}},\n\t["shared"] = {name="B",gameId="two",grantedEffectId="Test1",naturalMaxLevel=1,tags={grants_active_skill=true,support=true}},\n}';
 const weapon = (id: string) =>
   'return function(itemBases)\nitemBases["Metadata/Items/Weapons/' +
   id +
@@ -72,6 +73,9 @@ test("source drift or output corruption leaves the last verified snapshot intact
   const files = Object.fromEntries(lock.sources.map(({ file }) => [file, weapon(file)]));
   files["tree.json"] = tree;
   files["Gems.lua"] = gems;
+  effectFiles.forEach((file, n) => {
+    files[file] = fixture(n);
+  });
   const good = buildSnapshot(files);
   const drift = buildSnapshot({ ...files, "Gems.lua": gems + "\n" });
   const dir = await mkdtemp(join(tmpdir(), "planner-"));
@@ -84,5 +88,61 @@ test("source drift or output corruption leaves the last verified snapshot intact
   } finally {
     await unlink(file);
     await rmdir(dir);
+  }
+});
+function fixture(n: number) {
+  return `skills["Test${n}"] = {
+\tname = "Example",
+\tsupport = true,
+\trequireSkillTypes = { SkillType.Attack, SkillType.Hit, SkillType.AND, SkillType.Hit, SkillType.OR, },
+\taddSkillTypes = { SkillType.Fire, },
+\texcludeSkillTypes = { SkillType.Instant, },
+\tweaponTypes = {
+\t\t["One Hand Mace"] = true,
+\t},
+\tlevels = {
+\t\t[8] = { levelRequirement = 26, spiritReservationFlat = 60, },
+\t},
+\tstatSets = {
+\t\t[1] = {
+\t\t\tlabel = "First",
+\t\t\tconstantStats = {
+\t\t\t\t{ "damage", 10 },
+\t\t\t},
+\t\t},
+\t}
+}`;
+}
+test("support tokens preserve operators, repeats, exclusions and added types", () => {
+  const [e] = parseEffects("example", fixture(0));
+  expect(e.requireSkillTypes).toEqual(["Attack", "Hit", "AND", "Hit", "OR"]);
+  expect(e.excludeSkillTypes).toEqual(["Instant"]);
+  expect(e.addSkillTypes).toEqual(["Fire"]);
+  expect(e.weaponTypes).toEqual(["One Hand Mace"]);
+  expect(e.levels[8].spiritReservationFlat).toBe(60);
+  expect(e.statSets[0]).toMatchObject({
+    label: "First",
+    constantStats: { 1: { 1: "damage", 2: 10 } },
+  });
+});
+test("joins fixed ranks without inventing additional effects and rejects primary drift", () => {
+  const raw = parseEffects("example", fixture(0) + "\n" + fixture(1));
+  const catalogue = parsePlannerGems(gems);
+  const { gems: rows, diagnostics } = joinEffects([...raw, raw[1]], catalogue);
+  expect(rows[0].ranks[0]).toMatchObject({ rank: 1, effectRank: 8, level: 26 });
+  expect(rows[0].unresolved).toEqual(["Missing"]);
+  expect(diagnostics.duplicates).toEqual(["Test1"]);
+  expect(() => joinEffects(raw.slice(1), catalogue)).toThrow("Unresolved primary");
+  expect(() => joinEffects([...raw, { ...raw[0], name: "Changed" }], catalogue)).toThrow(
+    "Conflicting",
+  );
+});
+test("malformed literal data and executable type expressions fail closed", () => {
+  for (const bad of [
+    fixture(0).replace("SkillType.Fire", "run()"),
+    fixture(0).replace("26,", "run(),"),
+    fixture(0).replace("excludeSkillTypes", "missing"),
+  ]) {
+    expect(() => parseEffects("bad", bad)).toThrow();
   }
 });
