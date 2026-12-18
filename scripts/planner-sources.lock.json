@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "patch": "1.0.0",
+  "treeCommit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "treeRevision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
+  "pobCommit": "3d6df1a6600976d50131baa5698e606f31e51db5",
+  "sources": [
+    {
+      "file": "tree.json",
+      "url": "https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18/data.json",
+      "sha256": "765bcfa6f95d7361d8f0dbd820a38b32fe0a02ecf616bfbac75eba4b8e0f5966"
+    },
+    {
+      "file": "Gems.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Gems.lua",
+      "sha256": "d9c7d090de75bb19af9b77a2aaf2ad89e5de6c36653a6e8fac894710013b702b"
+    },
+    {
+      "file": "axe.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/axe.lua",
+      "sha256": "067495c8eb372fefbbe797d25aee63cdb4d39865e8c81e801263be304269d66f"
+    },
+    {
+      "file": "bow.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/bow.lua",
+      "sha256": "17f0e7357d55515142f371b0f9f1951b17d7f3fbc9dba8d9f49216dc5d477ab9"
+    },
+    {
+      "file": "claw.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/claw.lua",
+      "sha256": "17667d1c07f18e1cdfd5b56dc4a1b6d97bcddc30638fd8fb08bd191ebaa62661"
+    },
+    {
+      "file": "crossbow.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/crossbow.lua",
+      "sha256": "5903f1b7400cb467776b94e212819eaa0c4d89e27aa4dd18da172526ad8dece2"
+    },
+    {
+      "file": "dagger.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/dagger.lua",
+      "sha256": "619a9b9a7db58d49c06c655eec2d957007878e917e0a457c613b8ed2774d7382"
+    },
+    {
+      "file": "flail.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/flail.lua",
+      "sha256": "ec3ed36857b3169ec938ffba69c1cab5ba6b541a32be22ac62cd1489625c59fe"
+    },
+    {
+      "file": "mace.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/mace.lua",
+      "sha256": "018460ccf2786d6db87573916d9a3e5af2c61868808fdd54bc83222b05b09f4f"
+    },
+    {
+      "file": "sceptre.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/sceptre.lua",
+      "sha256": "dd16f8ceed5cc0b7eaa164caeef5c2298dee1d6ddecc4da769c0e16b88ed0340"
+    },
+    {
+      "file": "spear.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/spear.lua",
+      "sha256": "36f5364b813cb0e10f411e99f7577079a3fe9c2e4d9a656e137174e5bbd9b791"
+    },
+    {
+      "file": "staff.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/staff.lua",
+      "sha256": "a73f7109d2edac1c1c05554eedf5d2c268458b66dcfcf53fedcc28e77513106b"
+    },
+    {
+      "file": "sword.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/sword.lua",
+      "sha256": "5f043194e1ada741376ce90aa562db0b61c001fc151b12e46a5b30a8989dd745"
+    },
+    {
+      "file": "talisman.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/talisman.lua",
+      "sha256": "a51280a9cbae096c5881c7dd84dcd1def8cef62819413128ece193b4818f671b"
+    },
+    {
+      "file": "wand.lua",
+      "url": "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/wand.lua",
+      "sha256": "6de0dd9862cfc2b40713f29a62b78902f65b99f4e639a81e4ad1668ae6803e8e"
+    }
+  ],
+  "counts": {
+    "classes": 12,
+    "namedAscendancies": 27,
+    "passives": 5593,
+    "directAscendancyNodes": 506,
+    "gems": 1247,
+    "active": 663,
+    "support": 660,
+    "weapons": 461,
+    "hiddenWeapons": 51
+  },
+  "missingDirectNodes": [
+    "Witch3b"
+  ],
+  "rejected": [
+    "Metadata/Items/Weapons/TwoHandWeapons/Crossbows/FourCrossbowVerisium3: base table rejected: Unsupported literal at offset 378"
+  ],
+  "snapshotSha256": "dd396554816c7548fd5d3bff16bcbe4bfab1e7a07f07d8896744490aaf3183ee"
+}

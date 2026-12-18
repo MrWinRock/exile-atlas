@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4 in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4A in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4 — Continue with the remaining 23 named ascendancies and more weapon families. Review new support eligibility and costs before expanding recipes. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4A — Import skill effects, rank requirements and support restrictions before search. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -19,7 +19,36 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 - **Check Cast on Critical** uses the [unmodified level 14 reservation](https://poe2db.tw/us/Cast_on_Critical) and the pinned PoB gem ID. [Reservation checks](../src/lib/spirit-check.ts) require level 58, 103 Int and 100 Spirit after existing reservations. They apply to the optional dagger variant alone. The draft records Spark and the trigger separately with manual socketing instructions. Reservation modifiers, trigger frequency and sustainable costs remain unverified.
 - Phase 2 was verified with 362 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and 12 production desktop/mobile checks for build-intent, amazon-spirit, blood-mage, build-ideas and build-comparison. The Windows Turbopack dev server reported an ioredis alias error in this worktree. The production API status returned HTTP 200. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
 
-### Phase 4 progress
+## Phase 4 redesign · dynamic build discovery
+
+**Current work — 4A, automatic game data ingestion.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+
+Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
+
+| Stage | Scope and acceptance |
+| --- | --- |
+| 4A | Automatically ingest pinned GGG tree data and Path of Building weapon bases, active gems and supports. Preserve IDs, source revisions, checksums, missing fields and counts. Reject malformed updates and retain the last good snapshot. |
+| 4B | Index mechanics by ID, class, tags and text. Retrieve relevant records across classes with source evidence and explicit gaps. |
+| 4C | Evaluate requirements, weapon restrictions, modes, supports, resource reservations, passive paths and recovery. Distinguish compatible, incompatible and unknown with reasons. |
+| 4D | Generate diverse candidates from retrieved facts using structured model output. Allow combinations beyond the seven templates. |
+| 4E | Reject invented IDs and invalid combinations. Bound retries and quota usage, then fall back safely. |
+| 4F | Rank eligible builds against player goals. Explain trade-offs and evidence, compare alternatives and save one editable draft. |
+| 4G | Detect patch changes and stage new snapshots. Diff coverage and run compatibility, provider and export regressions before promotion. |
+
+Use Monk, Warrior and Sorceress with quarterstaves, maces and caster weapons as cross-class acceptance cases. Keep hosted credentials server-side. Use local Ollama during development. Issues #3 through #9 remain separate.
+
+### 4A checkpoint · verified ingestion
+
+Run `bun run planner:ingest` from the repository root. It reads 15 pinned files and verifies source and output SHA-256 checksums before replacing `data/planner/1.0.0/snapshot.json`. An offline replay using `bun run planner:ingest --offline` produced identical output. The raw cache and derived snapshot stay local. The repository tracks the importer and reviewed lock.
+
+- 12 class records, 27 named ascendancies, 5,593 passive records and 506 nodes assigned directly to named ascendancies. Abyssal Lich has no direct records under its own ID.
+- 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
+- 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
+- Next in 4A, ingest skill effect restrictions, per-rank requirements and support constraints. Test the joins against the reviewed catalogue and the Monk, Warrior and Sorceress cases before indexing. Current recommendations still use reviewed templates.
+
+For a patch update, run `bun run planner:ingest --stage` after updating the source pins. Compare `data/planner/<patch>/candidate.lock.json` with [the reviewed lock](../scripts/planner-sources.lock.json). Inspect the candidate snapshot and rejected rows before replacing the lock. Staging leaves the verified snapshot intact. Rerun the default import and [ingestion tests](../tests/planner-import.test.ts) after review. Gem attribute weights are source metadata and cannot replace rank-specific requirements.
+
+### Initial Phase 4 examples
 
 - **Bow and spear expansion** — The [ascendancy registry](../src/lib/planner-ascendancies.ts) includes all 17 Deadeye nodes and 17 Pathfinder nodes. Multiple-choice nodes show alternatives. The temporary reader previews the node only. The recipes avoid choices and do not assume Mirage reservation or Frenzy generation.
 - Choose **Bow** or **Spear** under **Preferred weapon**. Storm Archer uses Deadeye with Lightning Arrow. Running Storm uses Pathfinder for movement and Storm Hunter uses Amazon for excess accuracy and leech. Both use Lightning Spear. Selecting a weapon manually clears the previous skill preference. In text requests the named skill selects the comparison unless the weapon is locked. The separate dagger comparison remains explicit. Cast on Critical variants remain limited to daggers.
@@ -64,7 +93,8 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [ ] Before hosted rollout, evaluate the selected cloud model and measure billing.
 - [x] Expand the Amazon reader and show patch coverage before recommendations.
 - [x] Add bows, spears, Lightning Arrow, Lightning Spear, Deadeye and Pathfinder with reviewed projectile examples.
-- [ ] Expand reviewed coverage across classes, ascendancies, weapons, skills and supports.
+- [x] Verify pinned tree, gem and weapon ingestion online and offline.
+- [ ] Complete dynamic discovery and validation through stages 4A–4G.
 
 ### Follow-up backlog
 
@@ -166,6 +196,6 @@ Use an existing instruction-following model with structured output behind a serv
 | 1. Blood Mage reference | Read all 18 tree records, show granted skills, effects, prerequisites and a summary for selected points. | Tests cover free Sanguimancy, both leech amount nodes, 2- and 4-point paths, and stale snapshots. |
 | 2. Compare and save | Support the three example playstyles with a reviewed gem subset, a simple selector and deterministic explanations. Add Amazon as a cross-class comparison case. | Dagger remains visible while a wand can win. Locking dagger excludes the wand. Insufficient level or Spirit produces a reason. Save, edit, reload, compare and export without replacing an existing draft. |
 | 3. AI-assisted discovery | Add free-text input, explanations, alternatives and follow-up changes such as “keep my dagger but use fewer buttons.” | Compare model output with a fixed set of reviewed prompts. Reject invented IDs, unsupported mechanics and broken locks. Provider outage still yields usable cards. Measure cost and latency per comparison. |
-| 4. All supported ascendancies | Expand the node reader, weapon families and reviewed mechanics across named ascendancies. Add a coverage report for each patch. | Every supported node has a source and a reviewed interpretation or an explicit unknown. Re-run the same compatibility and export checks after updates. Show incomplete coverage before ranking. |
+| 4. Dynamic discovery | Deliver stages 4A–4G above. | Demonstrate validated off-template builds, evidence, safe fallback and patch regression checks. |
 
 Use Bun unit tests for rules and snapshots, Playwright for the comparison and draft flow, and in-game checks for actual skill behaviour and file import. Test the hybrid against a lone boss without kill recovery. Check whether Bonestorm feeds Blade Vortex, how often remnants can be collected, and how quickly life drains while channelling. Record the patch, gear, gem levels and result before promoting it.

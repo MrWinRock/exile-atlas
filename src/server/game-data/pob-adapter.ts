@@ -106,7 +106,7 @@ export function normalizePobBundle(
   const id = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   return validateGameSnapshot({ ...payload, id, verifiedAt: "2026-12-15" });
 }
-function baseRecords(source: string, diagnostics: string[]): Record<string, LiteralValue> {
+export function baseRecords(source: string, diagnostics: string[]): Record<string, LiteralValue> {
   const clean = source.replace(/^\s*--[^\n]*\n/gm, "");
   if (!/^\s*return function\s*\(itemBases\)/.test(clean) || !/\bend\s*$/.test(clean))
     throw new Error("Unsupported base wrapper");

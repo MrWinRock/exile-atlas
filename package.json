@@ -6,6 +6,7 @@
     "dompurify": "3.4.16"
   },
   "scripts": {
+    "planner:ingest": "bun run scripts/ingest-planner.ts",
     "dev": "bun --bun next dev --hostname 127.0.0.1",
     "build": "bun --bun next build --webpack",
     "start": "bun --bun next start --hostname 0.0.0.0",

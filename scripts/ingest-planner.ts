@@ -1,0 +1,141 @@
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
+import { dirname } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import blood from "../src/lib/blood-mage.json";
+import { catalogueVersion } from "../src/lib/build-catalogue";
+import {
+  parsePlannerTree,
+  parsePlannerGems,
+  parsePlannerWeapons,
+} from "../src/server/game-data/planner-import";
+
+const pob =
+  "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/" +
+  catalogueVersion.pob +
+  "/src/Data/";
+const sources: Record<string, string> = {
+  "tree.json":
+    "https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/" +
+    blood.commit +
+    "/data.json",
+  "Gems.lua": pob + "Gems.lua",
+};
+for (const type of [
+  "axe",
+  "bow",
+  "claw",
+  "crossbow",
+  "dagger",
+  "flail",
+  "mace",
+  "sceptre",
+  "spear",
+  "staff",
+  "sword",
+  "talisman",
+  "wand",
+])
+  sources[type + ".lua"] = pob + "Bases/" + type + ".lua";
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const folder = "data/planner/" + catalogueVersion.patch;
+const lock = "scripts/planner-sources.lock.json";
+async function atomic(file: string, content: string) {
+  await mkdir(dirname(file), { recursive: true });
+  const tmp = file + "." + randomUUID() + ".tmp";
+  try {
+    await writeFile(tmp, content);
+    await rename(tmp, file);
+  } finally {
+    await unlink(tmp).catch(() => {});
+  }
+}
+
+export function buildSnapshot(files: Record<string, string>) {
+  const tree = parsePlannerTree(files["tree.json"]);
+  const gems = parsePlannerGems(files["Gems.lua"]);
+  const bases = Object.keys(sources)
+    .filter((k) => k.endsWith(".lua") && k !== "Gems.lua")
+    .map((file) => parsePlannerWeapons(file, files[file]));
+  const weapons = bases.flatMap((b) => b.weapons);
+  const rejected = bases.flatMap((b) => b.rejected);
+  if (new Set(weapons.map((w) => w.id)).size !== weapons.length)
+    throw new Error("Duplicate weapon across files");
+  const metadata = {
+    schema: 1,
+    patch: catalogueVersion.patch,
+    treeCommit: blood.commit,
+    treeRevision: blood.revision,
+    pobCommit: catalogueVersion.pob,
+    sources: Object.entries(sources).map(([file, url]) => ({
+      file,
+      url,
+      sha256: hash(files[file]),
+    })),
+    counts: {
+      classes: tree.classes.length,
+      namedAscendancies: tree.ascendancies.length,
+      passives: tree.nodes.length,
+      directAscendancyNodes: tree.ascendancies.reduce((n, r) => n + r.directNodes, 0),
+      gems: gems.length,
+      active: gems.filter((g) => g.tags.grants_active_skill).length,
+      support: gems.filter((g) => g.tags.support).length,
+      weapons: weapons.length,
+      hiddenWeapons: weapons.filter((w) => w.hidden).length,
+    },
+    missingDirectNodes: tree.ascendancies.filter((a) => !a.directNodes).map((a) => a.id),
+    rejected,
+  };
+  const content = JSON.stringify({ metadata, ...tree, gems, weapons }) + "\n";
+  return { content, manifest: { ...metadata, snapshotSha256: hash(content) } };
+}
+
+export async function publish(
+  snapshot: ReturnType<typeof buildSnapshot>,
+  expected: unknown,
+  path: string,
+) {
+  if (
+    !isDeepStrictEqual(snapshot.manifest, expected) ||
+    hash(snapshot.content) !== snapshot.manifest.snapshotSha256
+  )
+    throw new Error("Snapshot differs from reviewed lock. Inspect a staged import.");
+  await atomic(path, snapshot.content);
+}
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.some((a) => !["--stage", "--offline"].includes(a)))
+    throw new Error("Use --stage or --offline");
+  const files: Record<string, string> = {};
+  const entries = Object.entries(sources);
+  for (let i = 0; i < entries.length; i += 4)
+    await Promise.all(
+      entries.slice(i, i + 4).map(async ([file, url]) => {
+        const path = folder + "/raw/" + file;
+        if (args.includes("--offline")) {
+          files[file] = await readFile(path, "utf8");
+          return;
+        }
+        const response = await fetch(url, {
+          redirect: "error",
+          signal: AbortSignal.timeout(30000),
+        });
+        if (!response.ok) throw new Error(file + " HTTP " + response.status);
+        const source = await response.text();
+        await atomic(path, source);
+        files[file] = source;
+      }),
+    );
+  const snapshot = buildSnapshot(files);
+  const { counts, rejected, snapshotSha256 } = snapshot.manifest;
+  if (args.includes("--stage")) {
+    await atomic(
+      folder + "/candidate.lock.json",
+      JSON.stringify(snapshot.manifest, null, 2) + "\n",
+    );
+    await atomic(folder + "/candidate.json", snapshot.content);
+  } else
+    await publish(snapshot, JSON.parse(await readFile(lock, "utf8")), folder + "/snapshot.json");
+  console.log(args.includes("--stage") ? "Staged" : "Verified", counts, rejected, snapshotSha256);
+}
+if (import.meta.main) await main();
