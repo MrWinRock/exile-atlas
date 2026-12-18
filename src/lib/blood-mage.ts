@@ -1,4 +1,6 @@
 import snapshot from "./blood-mage.json";
+import { skills, type Skill } from "./build-catalogue";
+export { skills, type Skill };
 import { normalizeTree, type TreeNode } from "./tree";
 import { allocatePassive, passiveBudget, refundPassive, type PassivePlan } from "./passive-plan";
 
@@ -23,13 +25,6 @@ export function readable(value: string) {
     .replace(/\[([^\]]+)\]/g, (_, s: string) => s.split("|").pop() ?? "")
     .replace(/<underline>\{([^}]+)\}/g, "$1");
 }
-export const skills = {
-  "Blade Vortex": { attack: true, physical: true },
-  "Ethereal Knives": { attack: true, physical: true },
-  Bonestorm: { attack: false, physical: true },
-  Spark: { attack: false, physical: false },
-};
-export type Skill = keyof typeof skills;
 export function explain(node: TreeNode, skill: Skill): string {
   const { attack, physical } = skills[skill];
   switch (node.name) {

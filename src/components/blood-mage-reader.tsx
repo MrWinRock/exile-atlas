@@ -16,6 +16,7 @@ import {
   type Skill,
 } from "@/lib/blood-mage";
 import { Button, Badge } from "./ui";
+import { SkillCheck } from "./skill-check";
 
 const rows = reference.nodes
   .map((node) => {
@@ -65,6 +66,7 @@ export function BloodMageReader() {
         </a>
         <Badge>{isFetching ? "Checking tree…" : revisionStatus(data?.revision)}</Badge>
       </div>
+      <SkillCheck skill={skill} />
       <div className="my-4 border-y border-[var(--line)] py-3">
         <div className="flex items-center justify-between">
           <strong aria-live="polite">

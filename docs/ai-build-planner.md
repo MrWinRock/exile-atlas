@@ -4,15 +4,17 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · develop
 
-**Phase 1 reference reader implemented.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. No model calls, generated builds or in-game validation yet.
+**Phase 1 reference reader and example compatibility checks implemented.** Open **Builds → Explore builds**. The temporary preview covers all 18 Blood Mage records and four skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. No model calls, generated builds or in-game validation yet.
 
-**Next task** — Prepare the reviewed, versioned skill, weapon and support subset for the three examples below. Include per-level requirements and skill modes. Then implement Phase 2 comparison and saving. Keep issues #3 through #9 separate.
+**Next task** — Implement Phase 2 comparison and saving for the three examples below. Reuse assessSelection for each skill, preserve weapon preferences and show unresolved assumptions before saving. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
 - Data and rules live in [the pinned subset](../src/lib/blood-mage.json) and [the reader logic](../src/lib/blood-mage.ts). Game data © Grinding Gear Games. Preserve both the source commit and Git tree revision when refreshing. Recheck the skill explanations before updating.
 - The [reader](../src/components/blood-mage-reader.tsx) uses the shared passive planner. Free connectors remain allocated but cost zero. Revision mismatches keep the historical preview visible.
-- Verified with 348 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and both desktop and mobile via `bun run test:e2e e2e/blood-mage.spec.ts`. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
+- Open **Check weapon and support** within the reader. The [reviewed catalogue](../src/lib/build-catalogue.ts) covers two daggers, one wand, four gems and two supports. Checks assume available sockets and support capacity. Treat missing stats as incomplete. The physicalLeech flag only describes a potential source for a particular mode. It cannot establish sustained recovery.
+- To refresh the catalogue, verify metadata IDs against the pinned PoB gameId fields and bases linked below, including [wands](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Data/Bases/wand.lua). Compare [Rapid Casting I](https://poe2db.tw/us/Rapid_Casting_I) and [Life Leech I](https://poe2db.tw/us/Life_Leech_I) eligibility and the four linked skill pages' Level Effect tables through gem level 20. Recheck alternate modes, update catalogueVersion and rerun [catalogue tests](../tests/build-catalogue.test.ts). Do not extrapolate attribute curves to other skills.
+- Verified with 352 passing tests via `bun run test`, type checking, ESLint on changed TypeScript files, `bun run build` and both desktop and mobile via `bun run test:e2e e2e/blood-mage.spec.ts`. On this Windows host Git Bash and the Next.js test server required running outside the sandbox.
 
 ## Start here · AI Build Planner
 
@@ -20,6 +22,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 - [x] **First task** — Pin a Blood Mage tree fixture. Preserve free nodes and granted skills. Verify that Vitality Siphon costs two points along its path and Sanguine Tides costs four.
 - [x] Explain each node and the ascendancy as a whole. Show what changes for the player's selected skills and allocated points.
+- [x] Check level, attributes, weapon, support and skill mode for the reviewed Blood Mage subset.
 - [ ] Generate and compare up to three distinct options. Include the best overall fit, a preferred-weapon option where viable and an experimental alternative. Explain why a different weapon can win.
 - [ ] Save the chosen build as a new editable draft. Verify reload, comparison and `.build` export.
 - [ ] Add AI prompt interpretation, grounded explanations and follow-up changes. Keep the planner usable if the model is unavailable.
