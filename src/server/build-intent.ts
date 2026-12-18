@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isIP } from "node:net";
-import { intentSchema } from "../lib/build-intent";
+import { scopeIntent, intentSchema } from "../lib/build-intent";
 import { connectedRedis, fingerprint } from "./cache";
 
 const schema = z.toJSONSchema(intentSchema, { target: "draft-7" });
@@ -47,7 +47,7 @@ export async function interpretPrompt(
   const parts = result.output.filter((o) => o.type === "message").flatMap((o) => o.content ?? []);
   if (parts.length !== 1 || parts[0].type !== "output_text" || !parts[0].text)
     throw new Error("No preferences");
-  return intentSchema.parse(JSON.parse(parts[0].text));
+  return scopeIntent(intentSchema.parse(JSON.parse(parts[0].text)));
 }
 
 // Reserve before dispatch. Count failed calls too. Redis coordinates all web replicas.

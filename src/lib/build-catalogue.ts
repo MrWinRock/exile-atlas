@@ -2,10 +2,26 @@
 export const catalogueVersion = {
   patch: "1.0.0",
   pob: "3d6df1a6600976d50131baa5698e606f31e51db5",
-  rules: 1,
+  rules: 2,
 } as const;
 
 export const weapons = {
+  "Crude Bow": {
+    id: "Metadata/Items/Weapons/TwoHandWeapons/Bows/FourBow1",
+    type: "Bow",
+    crit: 5,
+    level: 1,
+    dex: 0,
+    int: 0,
+  },
+  "Hardwood Spear": {
+    id: "Metadata/Items/Weapons/OneHandWeapons/OneHandSpears/FourSpear1",
+    type: "Spear",
+    crit: 5,
+    level: 1,
+    dex: 0,
+    int: 0,
+  },
   "Crone Knife": {
     id: "Metadata/Items/Weapons/OneHandWeapons/Daggers/FourDagger2",
     type: "Dagger",
@@ -36,9 +52,28 @@ export const supports = {
   "Rapid Casting I": { id: "Metadata/Items/Gems/SupportGemArcaneTempo", source: "Rapid_Casting_I" },
 } as const;
 export const skills = {
+  "Lightning Arrow": {
+    id: "Metadata/Items/Gems/SkillGemLightningArrow",
+    attack: true,
+    requires: "Bow",
+    physical: true,
+    first: 1,
+    crit: null,
+    modes: ["Arrow", "Beam"],
+  },
+  "Lightning Spear": {
+    id: "Metadata/Items/Gems/SkillGemLightningSpear",
+    attack: true,
+    requires: "Spear",
+    physical: true,
+    first: 3,
+    crit: null,
+    modes: ["Spear", "Lightning bolt"],
+  },
   "Blade Vortex": {
     id: "Metadata/Items/Gems/SkillGemBladeVortex",
     attack: true,
+    requires: "Dagger",
     physical: true,
     first: 11,
     crit: null,
@@ -47,6 +82,7 @@ export const skills = {
   "Ethereal Knives": {
     id: "Metadata/Items/Gems/SkillGemEtherealKnives",
     attack: true,
+    requires: "Dagger",
     physical: true,
     first: 1,
     crit: null,
@@ -73,10 +109,10 @@ export type Skill = keyof typeof skills;
 export type Weapon = keyof typeof weapons;
 export type Support = keyof typeof supports;
 export type Requirements = { level: number; dex: number; int: number };
-// PoE2DB Level Effect tables for these four gems only. Index 0 is gem level 1.
+// PoE2DB Level Effect tables for these six gems only. Index 0 is gem level 1.
 // A zero source level means no restriction beyond starting at character level 1.
 const levels = [1, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];
-const pureInt = [
+const pureAttribute = [
   4, 9, 14, 21, 28, 35, 41, 48, 57, 65, 74, 82, 92, 103, 113, 116, 126, 137, 147, 157,
 ];
 const split = [4, 7, 9, 13, 17, 20, 24, 28, 32, 37, 41, 46, 51, 57, 62, 64, 70, 75, 80, 86];
@@ -90,10 +126,13 @@ export function gemRequirements(skill: Skill, rank: number): Requirements | unde
   )
     return;
   const i = rank - 1;
+  const data = skills[skill];
+  if (data.attack && data.requires !== "Dagger")
+    return { level: levels[i], dex: pureAttribute[i], int: 0 };
   return {
     level: levels[i],
     dex: skills[skill].attack ? split[i] : 0,
-    int: skills[skill].attack ? split[i] : pureInt[i],
+    int: skills[skill].attack ? split[i] : pureAttribute[i],
   };
 }
 export type Selection = {
@@ -122,7 +161,10 @@ export function assessSelection(choice: Selection, character: Partial<Requiremen
   };
   const errors: string[] = [];
   const missing: string[] = [];
-  if (data.attack && base.type !== "Dagger") errors.push("This attack requires a dagger.");
+  const compatible = data.attack && base.type === data.requires;
+  if (data.attack && !compatible)
+    errors.push("This attack requires a " + data.requires.toLowerCase() + ".");
+  const lightningOnly = mode === "Beam" || mode === "Lightning bolt";
   const stealth = skill === "Ethereal Knives" && mode === "Stealth";
   if (support === "Life Leech I" && !data.attack)
     errors.push("Life Leech I requires attack hits. Spell hits can use Vitality Siphon instead.");
@@ -145,14 +187,16 @@ export function assessSelection(choice: Selection, character: Partial<Requiremen
           ").",
       );
   }
-  const physicalLeech = support === "Life Leech I" && data.attack && !stealth && base.type === "Dagger";
+  const physicalLeech = support === "Life Leech I" && compatible && !stealth && !lightningOnly;
   const effect = stealth
     ? "Spectral Impales do not hit. This mode cannot leech life on hit."
-    : physicalLeech
-      ? "Eligible physical attack damage can leech life. Check physical damage after conversion."
-      : support === "Rapid Casting I" && !data.attack
-        ? "Faster casting can increase resource spending per second."
-        : undefined;
+    : lightningOnly
+      ? "This hit converts all base physical damage to lightning. Do not count on physical leech."
+      : physicalLeech
+        ? "Eligible physical attack damage can leech life. Check physical damage after conversion."
+        : support === "Rapid Casting I" && !data.attack
+          ? "Faster casting can increase resource spending per second."
+          : undefined;
   return {
     status: errors.length ? "incompatible" : missing.length ? "incomplete" : "eligible",
     requirements,
@@ -160,15 +204,15 @@ export function assessSelection(choice: Selection, character: Partial<Requiremen
     missing,
     effect,
     physicalLeech,
-    crit: data.attack ? (base.type === "Dagger" && !stealth ? base.crit : null) : data.crit,
+    crit: data.attack ? (compatible && !stealth ? base.crit : null) : data.crit,
     impale: stealth
       ? "Spectral Impale"
       : skill === "Blade Vortex"
         ? mode === "Extraction"
           ? "Extracts Impales"
           : "Orbiting hits"
-        : skill === "Spark"
-          ? undefined
-          : "Applies Impale",
+        : skill === "Bonestorm" || skill === "Ethereal Knives"
+          ? "Applies Impale"
+          : undefined,
   } as const;
 }

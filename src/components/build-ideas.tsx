@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { compareIdeas, initialGoals, type Goals } from "@/lib/build-ideas";
+import type { Ascendancy } from "@/lib/planner-ascendancies";
+import { compareIdeas, projectileMode, initialGoals, type Goals } from "@/lib/build-ideas";
 import { skills, type Skill } from "@/lib/build-catalogue";
 import { castOnCritical, checkSpirit, triggerDraft, type SpiritInput } from "@/lib/spirit-check";
 import { useWorkspace } from "@/lib/workspace-store";
@@ -17,7 +18,7 @@ export function BuildIdeas({
   revision,
 }: {
   revision: string;
-  inspect: (plan: PassivePlan, skill: Skill, amazon: boolean) => void;
+  inspect: (plan: PassivePlan, skill: Skill, target: Ascendancy) => void;
 }) {
   const [reset, setReset] = useState(0);
   const [goals, setGoals] = useState(initialGoals);
@@ -25,18 +26,26 @@ export function BuildIdeas({
   const [spirit, setSpirit] = useState<SpiritInput>({ reserved: 0 });
   const [trigger, setTrigger] = useState(false);
   const reservation = checkSpirit(spirit, goals.character);
+  const ranged = projectileMode(goals);
   const store = useWorkspace();
   const { ideas, excluded } = compareIdeas(goals);
   return (
     <section className="panel mb-5 p-5" aria-label="Compare Blood Mage ideas">
       <div className="eyebrow">
-        {goals.compareAmazon ? "Witch vs Huntress" : "Witch / Blood Mage"} · 1.0.0 preview
+        {ranged
+          ? "Ranger vs Huntress"
+          : goals.compareAmazon
+            ? "Witch vs Huntress"
+            : "Witch / Blood Mage"}{" "}
+        · 1.0.0 preview
       </div>
       <h2 className="text-2xl">Compare playstyles</h2>
       <p className="my-2">
-        {goals.compareAmazon
-          ? "Same dagger, gems and support links. Blood Mage favours defence. Amazon rewards excess accuracy and elemental leech."
-          : "Ranked by preferred skill, simplicity, goal, then weapon preference."}{" "}
+        {ranged
+          ? "Compare Lightning Arrow and Lightning Spear. A named skill takes priority over weapon preference. Lock the weapon to filter alternatives."
+          : goals.compareAmazon
+            ? "Same dagger, gems and support links. Blood Mage favours defence. Amazon rewards excess accuracy and elemental leech."
+            : "Ranked by preferred skill, simplicity, goal, then weapon preference."}{" "}
         These examples use starting gem ranks and assume available sockets and support capacity.
         Check life costs in game.
       </p>
@@ -45,8 +54,8 @@ export function BuildIdeas({
           Partial coverage · {covered} of {coverage.length} ascendancies reviewed · {revision}
         </summary>
         <p className="my-2">
-          Only reviewed examples enter the comparison. Amazon is available in dagger comparison.
-          Counts include starts and connectors. Unreviewed interactions remain unknown.
+          Only reviewed examples enter the comparison. Choose Bow or Spear to compare projectile
+          builds. Counts include starts and connectors. Unreviewed interactions remain unknown.
         </p>
         <a className="underline" href={source} target="_blank" rel="noreferrer">
           GGG 1.0.0 preview export
@@ -81,13 +90,16 @@ export function BuildIdeas({
           Build goal
           <select
             className="w-full"
-            disabled={goals.compareAmazon}
-            value={goals.compareAmazon ? "Dagger combat" : goals.focus}
+            disabled={goals.compareAmazon || ranged}
+            value={
+              ranged ? "Lightning projectiles" : goals.compareAmazon ? "Dagger combat" : goals.focus
+            }
             onChange={(e) => setGoals({ ...goals, focus: e.target.value as Goals["focus"] })}
           >
             <option>Crit and recovery</option>
             <option>Dagger combat</option>
             <option>Hybrid</option>
+            {ranged && <option>Lightning projectiles</option>}
           </select>
         </label>
         <label>
@@ -96,11 +108,17 @@ export function BuildIdeas({
             className="w-full"
             value={goals.preference}
             onChange={(e) =>
-              setGoals({ ...goals, preference: e.target.value as Goals["preference"] })
+              setGoals({
+                ...goals,
+                preference: e.target.value as Goals["preference"],
+                preferredSkill: undefined,
+              })
             }
           >
             <option>Dagger</option>
             <option>Wand</option>
+            <option>Bow</option>
+            <option>Spear</option>
           </select>
         </label>
         <label>
@@ -164,11 +182,16 @@ export function BuildIdeas({
           Compare Amazon with Blood Mage · Daggers
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={trigger} onChange={(e) => setTrigger(e.target.checked)} />
+          <input
+            type="checkbox"
+            disabled={ranged}
+            checked={!ranged && trigger}
+            onChange={(e) => setTrigger(e.target.checked)}
+          />
           Check Cast on Critical · {castOnCritical.reservation} Spirit
         </label>
       </div>
-      {trigger && (
+      {!ranged && trigger && (
         <div className="mb-4 rounded-lg border border-[var(--line)] p-4">
           <p>
             <a
@@ -240,10 +263,8 @@ export function BuildIdeas({
           >
             <div className="flex flex-wrap gap-2">
               <Badge tone={i === 0 ? "green" : "muted"}>
-                {goals.compareAmazon
-                  ? idea.amazon
-                    ? "Huntress · Amazon"
-                    : "Witch · Blood Mage"
+                {goals.compareAmazon || ranged
+                  ? idea.label
                   : i === 0
                     ? "Best available fit"
                     : idea.focus}
@@ -268,9 +289,7 @@ export function BuildIdeas({
                 className="underline"
                 target="_blank"
                 rel="noreferrer"
-                href={
-                  idea.amazon ? "https://poe2db.tw/us/Amazon" : "https://poe2db.tw/us/Blood_Mage"
-                }
+                href={"https://poe2db.tw/us/" + idea.reader.replaceAll(" ", "_")}
               >
                 Ascendancy effects
               </a>
@@ -306,9 +325,11 @@ export function BuildIdeas({
                 <p>{idea.path}</p>
                 <Button
                   variant="secondary"
-                  onClick={() => inspect(idea.plan, idea.links[0][0], !!idea.amazon)}
+                  onClick={() => inspect(idea.plan, idea.links[0][0], idea.reader)}
                 >
-                  {idea.amazon ? "Preview Amazon allocations" : "Preview allocations"}
+                  {idea.reader === "Blood Mage"
+                    ? "Preview allocations"
+                    : "Preview " + idea.reader + " allocations"}
                 </Button>
               </div>
             </details>

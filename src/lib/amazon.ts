@@ -46,6 +46,8 @@ export function explainAmazon(node: TreeNode, skill: Skill): string {
     case "In for the Kill":
       return "Stay near an enemy with an open weakness to gain movement and skill speed. Both bonuses are conditional.";
     case "Elemental Damage":
+      if (skill === "Lightning Arrow" || skill === "Lightning Spear")
+        return "Scales the lightning damage converted from physical damage on primary and secondary hits.";
       return physical
         ? "Only the elemental portion benefits. Check added damage or conversion first."
         : "Increases Spark’s lightning damage.";

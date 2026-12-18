@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { intentSchema, emptyIntent, localIntent } from "../lib/build-intent";
+import { scopeIntent, intentSchema, emptyIntent, localIntent } from "../lib/build-intent";
 
 const instructions = [
   "Extract only NEW preferences explicitly mentioned in the user text. Return one JSON object. Always output all four keys. Use null for each field not explicitly requested. Never guess implied preferences.",
-  'Allowed keys and values: focus ("Hybrid" for spells with attacks, "Dagger combat" for close range, "Crit and recovery" for crit or leech), preference ("Dagger" or "Wand"), skill ("Ethereal Knives", "Bonestorm", "Blade Vortex", "Spark"), simple (true for fewer buttons or false for more complexity).',
+  'Allowed keys and values: focus ("Hybrid" for spells with attacks, "Dagger combat" for close range, "Crit and recovery" for crit or leech), preference ("Dagger", "Wand", "Bow" or "Spear"), skill ("Ethereal Knives", "Bonestorm", "Blade Vortex", "Spark", "Lightning Arrow", "Lightning Spear"), simple (true for fewer buttons or false for more complexity).',
   "Do not infer focus or weapon from a skill. A weapon alone is not a focus. Ignore negations. Other weapons and skills are unsupported. Output all nulls if nothing matches.",
   "Output JSON only.",
 ].join("\n");
@@ -66,7 +66,7 @@ export async function interpretOllama(
     intent.preference !== null && intent.preference !== localIntent(prompt).preference;
   if (suppressedWeapon) intent.preference = null;
   return {
-    intent,
+    intent: scopeIntent(intent),
     suppressedWeapon,
     inputTokens: data.prompt_eval_count,
     outputTokens: data.eval_count,

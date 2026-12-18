@@ -1,0 +1,237 @@
+{
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "revision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
+  "classIndex": 2,
+  "nodes": {
+    "30": {
+      "id": "AscendancyRanger1Notable3",
+      "name": "Gathering Winds",
+      "x": 14561.8,
+      "y": 5351.3,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Gain [Tailwind] on Skill use"
+      ],
+      "out": []
+    },
+    "3987": {
+      "id": "AscendancyRanger1Small3",
+      "name": "Skill Speed",
+      "x": 15063.2,
+      "y": 5405.7,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "4% increased [SkillSpeed|Skill Speed]"
+      ],
+      "out": [
+        "30"
+      ]
+    },
+    "5817": {
+      "id": "AscendancyRanger1Notable4",
+      "name": "Mirage Deadeye",
+      "x": 14981.1,
+      "y": 4624.1,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Grants Skill: <underline>{Mirage Deadeye}"
+      ],
+      "out": [],
+      "grantedSkill": {
+        "typeLine": "Mirage Deadeye",
+        "secDescrText": "While active, firing a [Projectile] [Attack] will [Trigger] a Mirage that uses Socketed [Projectile] [Attack|Attacks] for a short duration, then vanishes."
+      }
+    },
+    "12033": {
+      "id": "AscendancyRanger1Notable1",
+      "name": "Endless Munitions",
+      "x": 14612,
+      "y": 4894.44,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Skills fire an additional [Projectile|Projectile]"
+      ],
+      "out": []
+    },
+    "23508": {
+      "id": "AscendancyRanger1Notable6",
+      "name": "Thrilling Chase",
+      "x": 15373.8,
+      "y": 4134.21,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Benefits from consuming [Charges|Frenzy Charges] for your Skills have 50% chance to be doubled"
+      ],
+      "out": []
+    },
+    "24226": {
+      "id": "AscendancyRanger1Notable8",
+      "name": "Bullseye",
+      "x": 14381,
+      "y": 5800.98,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Apply 10 [CriticalWeakness|Critical Weakness] to Enemies when [Consume|Consuming] a [Mark] on them"
+      ],
+      "out": []
+    },
+    "24295": {
+      "id": "AscendancyRanger1Small5",
+      "name": "Frenzy Charge Duration",
+      "x": 15529.6,
+      "y": 4999.28,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "25% increased [Charges|Frenzy Charge] Duration"
+      ],
+      "out": [
+        "37336"
+      ]
+    },
+    "29871": {
+      "id": "AscendancyRanger1Small4",
+      "name": "Mark Effect",
+      "x": 14664.1,
+      "y": 5725.15,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "12% increased Effect of your [Mark] Skills"
+      ],
+      "out": [
+        "24226"
+      ]
+    },
+    "35801": {
+      "id": "AscendancyRanger1Small6",
+      "name": "Frenzy Charge Duration",
+      "x": 15425.7,
+      "y": 4422.57,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "25% increased [Charges|Frenzy Charge] Duration"
+      ],
+      "out": [
+        "23508"
+      ]
+    },
+    "37336": {
+      "id": "AscendancyRanger1Notable5_",
+      "name": "Avidity",
+      "x": 15478.8,
+      "y": 4710.73,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "50% chance when you gain a [Charges|Frenzy Charge] to gain an additional [Charges|Frenzy Charge]"
+      ],
+      "out": [
+        "35801"
+      ]
+    },
+    "39723": {
+      "id": "AscendancyRanger1Small8",
+      "name": "Projectile Damage",
+      "x": 15280.4,
+      "y": 5029.58,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "12% increased [Projectile] Damage"
+      ],
+      "out": [
+        "5817"
+      ]
+    },
+    "42416": {
+      "id": "AscendancyRanger1Notable2_Choice",
+      "name": "Projectile Proximity Specialisation",
+      "x": 15039,
+      "y": 5140.94,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Choice 1 · [Projectile|Projectiles] deal 0% more [Hit] damage to targets in the first 3.5 metres of their movement, scaling up with distance travelled to reach 20% after 7 metres",
+        "Choice 2 · [Projectile|Projectiles] deal 20% more [Hit] damage to targets in the first 3.5 metres of their movement, scaling down with distance travelled to reach 0% after 7 metres"
+      ],
+      "out": []
+    },
+    "46854": {
+      "id": "AscendancyRanger1Small1__",
+      "name": "Projectile Speed",
+      "x": 14759.2,
+      "y": 4979.44,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "10% increased [Projectile] Speed"
+      ],
+      "out": [
+        "12033",
+        "42416"
+      ]
+    },
+    "46990": {
+      "id": "AscendancyRanger1Start",
+      "name": "Deadeye",
+      "x": 15613.1,
+      "y": 5472.44,
+      "ascendancyId": "Ranger1",
+      "isAscendancyStart": true,
+      "stats": [],
+      "out": [
+        "3987",
+        "39723",
+        "49165",
+        "24295",
+        "61461"
+      ]
+    },
+    "49165": {
+      "id": "AscendancyRanger1Small7",
+      "name": "Mark Effect",
+      "x": 15230.8,
+      "y": 5573.28,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "12% increased Effect of your [Mark] Skills"
+      ],
+      "out": [
+        "59913"
+      ]
+    },
+    "59913": {
+      "id": "AscendancyRanger1Notable7",
+      "name": "Called Shots",
+      "x": 14947.1,
+      "y": 5649.31,
+      "ascendancyId": "Ranger1",
+      "isNotable": true,
+      "stats": [
+        "Grants Skill: <underline>{Called Shots}"
+      ],
+      "out": [
+        "29871"
+      ],
+      "grantedSkill": {
+        "typeLine": "Called Shots",
+        "secDescrText": "Applies a socketed [Mark] Skill to a nearby unmarked Enemy every few seconds. [Consume|Consuming] socketed [Mark|Marks] will cause them to be reapplied to an unmarked Enemy. This reapplication can happen at most once every few seconds."
+      }
+    },
+    "61461": {
+      "id": "AscendancyRanger1Small2",
+      "name": "Projectile Speed",
+      "x": 15196.6,
+      "y": 5231.94,
+      "ascendancyId": "Ranger1",
+      "stats": [
+        "10% increased [Projectile] Speed"
+      ],
+      "out": [
+        "42416"
+      ]
+    }
+  }
+}

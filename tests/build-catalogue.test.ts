@@ -19,19 +19,25 @@ const stats = { level: 41, dex: 41, int: 41 };
 test("all reviewed ranks have monotonic requirements with distinct first and last levels", () => {
   for (const name of Object.keys(skills) as Skill[]) {
     const data = skills[name];
+    const dexOnly = name === "Lightning Arrow" || name === "Lightning Spear";
     expect(gemRequirements(name, data.first - 1)).toBeUndefined();
     expect(gemRequirements(name, 21)).toBeUndefined();
     expect(gemRequirements(name, 11.5)).toBeUndefined();
     for (let i = data.first; i <= 20; i++) {
       const req = gemRequirements(name, i)!;
       expect(req.level).toBeGreaterThan(gemRequirements(name, i - 1)?.level ?? 0);
+      if (dexOnly) {
+        expect(req.int).toBe(0);
+        expect(req.dex).toBeGreaterThan(gemRequirements(name, i - 1)?.dex ?? 0);
+        continue;
+      }
       expect(req.int).toBeGreaterThan(gemRequirements(name, i - 1)?.int ?? 0);
       expect(req.dex).toBe(data.attack ? req.int : 0);
     }
     expect(gemRequirements(name, 20)).toEqual({
       level: 90,
-      dex: data.attack ? 86 : 0,
-      int: data.attack ? 86 : 157,
+      dex: dexOnly ? 157 : data.attack ? 86 : 0,
+      int: dexOnly ? 0 : data.attack ? 86 : 157,
     });
   }
   expect(gemRequirements("Bonestorm", 5)).toEqual({ level: 14, dex: 0, int: 28 });
@@ -80,5 +86,5 @@ test("unknown modes and unreviewed data never pass", () => {
   const ids = [...Object.values(weapons), ...Object.values(skills), ...Object.values(supports)].map(
     (item) => item.id,
   );
-  expect(new Set(ids).size).toBe(9);
+  expect(new Set(ids).size).toBe(13);
 });

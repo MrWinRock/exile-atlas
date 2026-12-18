@@ -35,6 +35,8 @@ export function explain(node: TreeNode, skill: Skill): string {
     case "Life Leech":
       return "Increases existing leech. You still need a source of leech.";
     case "Vitality Siphon":
+      if (skill === "Lightning Arrow" || skill === "Lightning Spear")
+        return "No spell leech for projectile attacks. Check remaining physical damage after conversion.";
       return attack
         ? "No spell leech for this dagger attack. Look for physical attack leech instead."
         : "Spell hits can now leech life. Check recovery against a single target.";
@@ -48,7 +50,7 @@ export function explain(node: TreeNode, skill: Skill): string {
           : "Bonestorm already has 15% base crit. This adds no base chance.";
     case "Spell Critical Chance":
       return attack
-        ? "Does not increase dagger attack crit."
+        ? "Does not increase weapon attack crit."
         : "Increases spell crit relative to its base chance.";
     case "Physical Damage":
       return physical

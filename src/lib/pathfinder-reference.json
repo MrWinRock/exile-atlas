@@ -1,0 +1,235 @@
+{
+  "commit": "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18",
+  "revision": "b7e68a59acdaf6477a1036c277a062ebb3bf8397",
+  "classIndex": 2,
+  "nodes": {
+    "16": {
+      "id": "AscendancyRanger3Small6",
+      "name": "Life Flask Charges",
+      "x": 16325.8,
+      "y": 6899.92,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "20% increased Life [Flask|Flask] Charges gained"
+      ],
+      "out": [
+        "41619"
+      ]
+    },
+    "40": {
+      "id": "AscendancyRanger3Notable5",
+      "name": "Sustainable Practices",
+      "x": 16767.9,
+      "y": 6660.26,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "60% of [Evasion|Evasion Rating] also grants [ElementalDamage|Elemental Damage] reduction"
+      ],
+      "out": []
+    },
+    "1583": {
+      "id": "AscendancyRanger3Start",
+      "name": "Pathfinder",
+      "x": 16578.8,
+      "y": 7454.23,
+      "ascendancyId": "Ranger3",
+      "isAscendancyStart": true,
+      "stats": [],
+      "out": [
+        "14508",
+        "9798",
+        "49503",
+        "39292",
+        "12183",
+        "16"
+      ]
+    },
+    "9798": {
+      "id": "AscendancyRanger3Small4",
+      "name": "Skill Speed",
+      "x": 16192.7,
+      "y": 7875.51,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "4% increased [SkillSpeed|Skill Speed]"
+      ],
+      "out": [
+        "24868"
+      ]
+    },
+    "12183": {
+      "id": "AscendancyRanger3Small8",
+      "name": "Passive Points",
+      "x": 16578.8,
+      "y": 7175.17,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "Grants 1 Passive Skill Point"
+      ],
+      "out": [
+        "16433"
+      ]
+    },
+    "14508": {
+      "id": "AscendancyRanger3Small1",
+      "name": "Poison Effect",
+      "x": 16052.8,
+      "y": 7675.63,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "12% increased [BuffMagnitude|Magnitude] of [Poison] you inflict"
+      ],
+      "out": [
+        "29074"
+      ]
+    },
+    "16433": {
+      "id": "AscendancyRanger3Notable8_Choice_",
+      "name": "Path Seeker",
+      "x": 16578.8,
+      "y": 6892.92,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Choice 1 · Can Allocate Passive Skills from the Sorceress's starting point",
+        "Choice 2 · Can Allocate Passive Skills from the Warrior's starting point"
+      ],
+      "out": [
+        "36676"
+      ]
+    },
+    "24868": {
+      "id": "AscendancyRanger3Notable2",
+      "name": "Relentless Pursuit",
+      "x": 15435.6,
+      "y": 8114.23,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Your speed is unaffected by [Slow|Slows]"
+      ],
+      "out": [
+        "33736"
+      ]
+    },
+    "29074": {
+      "id": "AscendancyRanger3Notable4",
+      "name": "Overwhelming Toxicity",
+      "x": 15435.6,
+      "y": 7870.23,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Double the number of your [Poison|Poisons] that targets can be affected by at the same time",
+        "50% less [Poison] Duration"
+      ],
+      "out": []
+    },
+    "33736": {
+      "id": "AscendancyRanger3Small3",
+      "name": "Skill Speed",
+      "x": 14678.5,
+      "y": 7875.51,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "4% increased [SkillSpeed|Skill Speed]"
+      ],
+      "out": [
+        "61991"
+      ]
+    },
+    "36676": {
+      "id": "AscendancyRanger3Small9",
+      "name": "Passive Points",
+      "x": 16582.5,
+      "y": 6520.23,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "Grants 1 Passive Skill Point"
+      ],
+      "out": [
+        "46454"
+      ]
+    },
+    "39292": {
+      "id": "AscendancyRanger3Small5",
+      "name": "Evasion",
+      "x": 16832.5,
+      "y": 6899.92,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "20% increased [Evasion|Evasion Rating]"
+      ],
+      "out": [
+        "40"
+      ]
+    },
+    "41619": {
+      "id": "AscendancyRanger3Notable6",
+      "name": "Enduring Elixirs",
+      "x": 16389.7,
+      "y": 6661.26,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Life [Flask] Effects are not removed when [Reservation|Unreserved] Life is Filled\nLife [Flask] Effects do not Queue"
+      ],
+      "out": []
+    },
+    "46454": {
+      "id": "AscendancyRanger3Notable9",
+      "name": "Traveller's Wisdom",
+      "x": 16582.5,
+      "y": 6188.03,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Attribute Passive Skills can instead grant 5% increased Damage\nAttribute Passive Skills can instead grant 5% increased [Armour], [Evasion] and [EnergyShield|Energy Shield]\nAttribute Passive Skills can instead grant 5% increased Cost [Efficiency]"
+      ],
+      "out": []
+    },
+    "49503": {
+      "id": "AscendancyRanger3Small7",
+      "name": "Mana Flask Charges",
+      "x": 16044.1,
+      "y": 6899.92,
+      "ascendancyId": "Ranger3",
+      "stats": [
+        "20% increased Mana [Flask|Flask] Charges gained"
+      ],
+      "out": [
+        "57141"
+      ]
+    },
+    "57141": {
+      "id": "AscendancyRanger3Notable7_Choice",
+      "name": "Brew Concoction",
+      "x": 16044.1,
+      "y": 6400.23,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Choice 1 · Explosive Concoction Grants Skill: <underline>{Explosive Concoction}",
+        "Choice 2 · Shattering Concoction Grants Skill: <underline>{Shattering Concoction}",
+        "Choice 3 · Fulminating Concoction Grants Skill: <underline>{Fulminating Concoction}",
+        "Choice 4 · Acidic Concoction Grants Skill: <underline>{Acidic Concoction}",
+        "Choice 5 · Bleeding Concoction Grants Skill: <underline>{Bleeding Concoction}"
+      ],
+      "out": []
+    },
+    "61991": {
+      "id": "AscendancyRanger3Notable1_",
+      "name": "Running Assault",
+      "x": 14292.5,
+      "y": 7454.23,
+      "ascendancyId": "Ranger3",
+      "isNotable": true,
+      "stats": [
+        "Cannot be [HeavyStun|Heavy Stunned] while [Sprint|Sprinting]",
+        "40% less Movement Speed Penalty from using Skills while moving"
+      ],
+      "out": []
+    }
+  }
+}

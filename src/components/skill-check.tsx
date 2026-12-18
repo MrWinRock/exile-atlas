@@ -14,7 +14,13 @@ import { Badge } from "./ui";
 
 export function SkillCheck({ skill }: { skill: Skill }) {
   const data = skills[skill];
-  const [weapon, setWeapon] = useState<Weapon>("Crone Knife");
+  const [weapon, setWeapon] = useState<Weapon>(
+    skill === "Lightning Arrow"
+      ? "Crude Bow"
+      : skill === "Lightning Spear"
+        ? "Hardwood Spear"
+        : "Crone Knife",
+  );
   const [support, setSupport] = useState<Support | undefined>();
   const [stats, setStats] = useState({ level: "", dex: "", int: "" });
   const [selection, setSelection] = useState({

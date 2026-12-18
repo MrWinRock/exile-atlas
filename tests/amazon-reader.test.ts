@@ -11,7 +11,7 @@ test("report separates reviewed, unknown and missing records on the same patch",
   expect(report.commit).toBe(blood.commit);
   expect(amazonTree.revision).toBe(reference.revision);
   expect(coverage).toHaveLength(27);
-  expect(covered).toBe(2);
+  expect(covered).toBe(4);
   expect(coverage.find((r) => r.id === "Witch2")).toMatchObject({ reviewed: 18, count: 18 });
   expect(coverage.find((r) => r.id === "Huntress1")).toMatchObject({ reviewed: 19, count: 19 });
   expect(coverage.find((r) => r.id === "Witch3b")).toMatchObject({ reviewed: 0, count: 0 });

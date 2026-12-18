@@ -5,11 +5,7 @@ import { api } from "@/lib/client";
 import type { Tree } from "@/lib/tree";
 import {
   emptyPreview,
-  explain,
-  points,
-  preview,
   readable,
-  reference,
   revisionStatus,
   skills,
   source,
@@ -19,14 +15,13 @@ import { Button, Badge } from "./ui";
 import { BuildIdeas } from "./build-ideas";
 import { SkillCheck } from "./skill-check";
 
-import { amazonTree, amazonPoints, amazonPreview, explainAmazon } from "@/lib/amazon";
-
-function makeReader(
-  reference: Tree,
-  preview: typeof amazonPreview,
-  points: typeof amazonPoints,
-  explain: typeof explainAmazon,
-) {
+import { ascendancies, type Ascendancy } from "@/lib/planner-ascendancies";
+function makeReader({
+  tree: reference,
+  preview,
+  points,
+  describe: explain,
+}: (typeof ascendancies)[Ascendancy]) {
   const rows = reference.nodes
     .map((node) => {
       const path = preview(emptyPreview, node.hash);
@@ -38,15 +33,14 @@ function makeReader(
 
   return { rows, names, preview, points, explain };
 }
-const readers = {
-  "Blood Mage": makeReader(reference, preview, points, explain),
-  Amazon: makeReader(amazonTree, amazonPreview, amazonPoints, explainAmazon),
-};
+const readers = Object.fromEntries(
+  Object.entries(ascendancies).map(([name, data]) => [name, makeReader(data)]),
+) as Record<Ascendancy, ReturnType<typeof makeReader>>;
 export function BloodMageReader() {
   const [skill, setSkill] = useState<Skill>("Blade Vortex");
   const [selected, select] = useState<keyof typeof readers>("Blood Mage");
-  const [plans, setPlans] = useState({ "Blood Mage": emptyPreview, Amazon: emptyPreview });
-  const plan = plans[selected];
+  const [plans, setPlans] = useState<Partial<Record<Ascendancy, typeof emptyPreview>>>({});
+  const plan = plans[selected] ?? emptyPreview;
   const setPlan = (next: typeof emptyPreview) => setPlans((old) => ({ ...old, [selected]: next }));
   const { rows, names, preview, points, explain } = readers[selected];
   const { data, isFetching } = useQuery({
@@ -59,8 +53,7 @@ export function BloodMageReader() {
     <>
       <BuildIdeas
         revision={revisionStatus(data?.revision)}
-        inspect={(next, mainSkill, amazon) => {
-          const target = amazon ? "Amazon" : "Blood Mage";
+        inspect={(next, mainSkill, target) => {
           select(target);
           setSkill(mainSkill);
           setPlans((old) => ({ ...old, [target]: next }));
@@ -70,9 +63,7 @@ export function BloodMageReader() {
       <section className="panel mb-5 p-5" aria-label={selected + " reference"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="eyebrow">
-              {selected === "Amazon" ? "Huntress" : "Witch"} / Ascendancy preview
-            </div>
+            <div className="eyebrow">{ascendancies[selected].base} / Ascendancy preview</div>
             <h2 className="text-2xl">{selected}</h2>
           </div>
           <label className="flex items-center gap-3">
@@ -100,18 +91,17 @@ export function BloodMageReader() {
             </select>
           </label>
         </div>
-        <p className="my-3 max-w-3xl">
-          {selected === "Amazon"
-            ? "Build accuracy for weapon attacks, exploit open weaknesses or spend charges for projectile surges. Mystic Harvest needs a separate leech source."
-            : "Spend life alongside mana and recover it through remnants or leech. Spell hits can gain leech and base critical chance. Dagger attacks need their own recovery source."}
-        </p>
+        <p className="my-3 max-w-3xl">{ascendancies[selected].summary}</p>
         <div className="flex flex-wrap gap-3 items-center">
           <a className="underline" href={source} target="_blank" rel="noreferrer">
             GGG 1.0.0 preview
           </a>
           <Badge>{isFetching ? "Checking tree…" : revisionStatus(data?.revision)}</Badge>
         </div>
-        <SkillCheck skill={skill} />
+        <SkillCheck
+          key={skill === "Lightning Arrow" || skill === "Lightning Spear" ? skill : "original"}
+          skill={skill}
+        />
         <div className="my-4 border-y border-[var(--line)] py-3">
           <div className="flex items-center justify-between">
             <strong id="allocation-preview" aria-live="polite">

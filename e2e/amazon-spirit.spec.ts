@@ -44,7 +44,7 @@ test("coverage and independent ascendancy previews", async ({ page }) => {
   );
   await page.goto("/builds");
   await page.getByRole("button", { name: "Explore builds" }).click();
-  await page.getByText(/Partial coverage · 2 of 27/).click();
+  await page.getByText(/Partial coverage · 4 of 27/).click();
   await expect(page.getByText("19 / 19", { exact: true })).toBeVisible();
   await expect(page.getByText("No direct nodes")).toBeVisible();
   await page.getByLabel(/Compare Amazon/).check();

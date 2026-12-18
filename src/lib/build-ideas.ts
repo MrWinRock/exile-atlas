@@ -1,5 +1,5 @@
 import { buildSchema } from "./build";
-import { emptyPreview, preview, reference } from "./blood-mage";
+import { emptyPreview, reference } from "./blood-mage";
 import {
   assessSelection,
   skills,
@@ -11,11 +11,11 @@ import {
   type Support,
   type Weapon,
 } from "./build-catalogue";
-import { amazonTree, amazonPreview } from "./amazon";
+import { ascendancies, type Ascendancy } from "./planner-ascendancies";
 import { passiveBudget, buildPassives } from "./passive-plan";
 
 export type Goals = {
-  preference: "Dagger" | "Wand";
+  preference: (typeof weapons)[Weapon]["type"];
   locked: boolean;
   focus: "Crit and recovery" | "Dagger combat" | "Hybrid";
   character: Partial<Requirements>;
@@ -32,9 +32,9 @@ export const initialGoals: Goals = {
   budget: 4,
 };
 type Recipe = {
-  amazon?: boolean;
+  reader?: Ascendancy;
   name: string;
-  focus: Goals["focus"];
+  focus: Goals["focus"] | "Projectile speed" | "Mobility";
   weapon: Weapon;
   targets: string[];
   links: [Skill, Support][];
@@ -98,7 +98,7 @@ const recipes: Recipe[] = [
 const daggerRecipe = recipes.find((recipe) => recipe.focus === "Dagger combat")!;
 const amazonRecipe: Recipe = {
   ...daggerRecipe,
-  amazon: true,
+  reader: "Amazon",
   name: "Precision Hunter",
   targets: ["9294", "3065"],
   reason:
@@ -109,18 +109,73 @@ const amazonRecipe: Recipe = {
   gear: "Prioritise accuracy above the hit cap, a strong dagger and a life leech source. Mystic Harvest does not grant leech.",
 };
 
+const projectileRecipes: Recipe[] = [
+  {
+    reader: "Deadeye",
+    name: "Storm Archer",
+    weapon: "Crude Bow",
+    targets: ["30", "39723", "61461"],
+    links: [["Lightning Arrow", "Life Leech I"]],
+    focus: "Projectile speed",
+    reason:
+      "Gathering Winds grants Tailwind on skill use. Projectile speed helps arrows reach distant packs and projectile damage scales the arrow.",
+    packs: "Aim at the front enemy so lightning beams can reach nearby targets.",
+    boss: "Prioritise direct arrow hits and move between shots. Extra beam targets may be absent.",
+    gear: "Upgrade bow physical damage and accuracy. Keep a reliable flask.",
+    tradeoff:
+      "The arrow converts 80% of physical damage to lightning and the beam converts all of it. Physical leech is limited.",
+  },
+  {
+    reader: "Pathfinder",
+    name: "Running Storm",
+    weapon: "Hardwood Spear",
+    targets: ["61991"],
+    links: [["Lightning Spear", "Life Leech I"]],
+    focus: "Mobility",
+    reason:
+      "Relentless Pursuit counters slows. Running Assault reduces the movement penalty when using skills on the move.",
+    packs:
+      "Throw at a central target for secondary bolts. Frenzy Charges can split the spear if available.",
+    boss: "Keep circling and land direct throws. No extra targets or charge generation assumed.",
+    gear: "Upgrade spear physical damage and accuracy. Bring a life flask.",
+    tradeoff:
+      "Heavy stun protection needs sprinting. Secondary lightning bolts have no remaining base physical damage to leech.",
+  },
+  {
+    reader: "Amazon",
+    name: "Storm Hunter",
+    weapon: "Hardwood Spear",
+    targets: ["9294", "3065"],
+    links: [["Lightning Spear", "Life Leech I"]],
+    focus: "Crit and recovery",
+    reason:
+      "Critical Strike rewards excess attack hit chance. Mystic Harvest lets elemental damage contribute to existing leech.",
+    packs: "Aim the main spear into a group to send bolts to nearby enemies.",
+    boss: "Maintain accuracy and check leech on direct hits against a single target.",
+    gear: "Prioritise weapon damage and accuracy above the hit cap. Verify leech in game.",
+    tradeoff: "No charge generator is included. Do not assume split spears or sustained recovery.",
+  },
+];
+export function projectileMode(goals: Goals) {
+  if (goals.compareAmazon) return false;
+  if (!goals.locked && goals.preferredSkill)
+    return goals.preferredSkill === "Lightning Arrow" || goals.preferredSkill === "Lightning Spear";
+  return goals.preference === "Bow" || goals.preference === "Spear";
+}
 export function compareIdeas(goals: Goals) {
   const excluded: string[] = [];
-  const candidates = goals.compareAmazon ? [daggerRecipe, amazonRecipe] : recipes;
+  const candidates = goals.compareAmazon
+    ? [daggerRecipe, amazonRecipe]
+    : projectileMode(goals)
+      ? projectileRecipes
+      : recipes;
   const ideas = candidates.flatMap((recipe) => {
     const { weapon, targets, links, name } = recipe;
     const preferred = weapons[weapon].type === goals.preference;
-    const tree = recipe.amazon ? amazonTree : reference;
-    const ascendancy = recipe.amazon ? "Huntress1" : "Witch2";
-    const plan = targets.reduce(
-      (current, id) => (recipe.amazon ? amazonPreview(current, id) : preview(current, id)),
-      emptyPreview,
-    );
+    const reader = recipe.reader ?? "Blood Mage";
+    const { tree, id: ascendancy, preview, base } = ascendancies[reader];
+    const label = base + " · " + reader;
+    const plan = targets.reduce((current, id) => preview(current, id), emptyPreview);
     const cost = passiveBudget(tree, plan).ascendancy;
     const reasons = new Set<string>();
     if (goals.locked && !preferred) reasons.add("Weapon locked to " + goals.preference);
@@ -179,7 +234,7 @@ export function compareIdeas(goals: Goals) {
       passives: buildPassives(tree, plan),
       inventory_slots: [{ inventory_id: "Weapon1", additional_text: weapon + " · " + recipe.gear }],
       description: [
-        recipe.amazon ? "Huntress · Amazon" : "Witch · Blood Mage",
+        label,
         recipe.reason,
         recipe.packs,
         recipe.boss,
@@ -200,10 +255,12 @@ export function compareIdeas(goals: Goals) {
     const skillMatch =
       !!goals.preferredSkill && links.some(([skill]) => skill === goals.preferredSkill);
     const simpleMatch = !!goals.simple && links.length === 1;
-    const matches = goals.focus === recipe.focus;
+    const matches = !projectileMode(goals) && goals.focus === recipe.focus;
     return [
       {
         ...recipe,
+        reader,
+        label,
         build,
         plan,
         path,
