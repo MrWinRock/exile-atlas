@@ -11,6 +11,12 @@ const { values } = parseArgs({
     class: { type: "string" },
     ascendancy: { type: "string" },
     mode: { type: "string" },
+    str: { type: "string" },
+    dex: { type: "string" },
+    int: { type: "string" },
+    sockets: { type: "string" },
+    spirit: { type: "string" },
+    reserved: { type: "string" },
     level: { type: "string" },
     weapon: { type: "string" },
     skill: { type: "string" },
@@ -21,7 +27,7 @@ const { values } = parseArgs({
 const parsed = compatibilityQuery.safeParse(values);
 if (!parsed.success) {
   console.error(
-    'Usage: bun run planner:check --class Monk --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" [--ascendancy Invoker] [--support "Life Leech I"] [--mode Wave] [--level 50] [--rank 1]',
+    'Usage: bun run planner:check --class Monk --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" [--ascendancy Invoker] [--support "Life Leech I"] [--mode Wave] [--level 50] [--rank 1] [--str 20 --dex 41 --int 41] [--sockets 2] [--spirit 120 --reserved 20]',
   );
   process.exitCode = 1;
 } else {

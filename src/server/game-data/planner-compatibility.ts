@@ -1,8 +1,11 @@
+import { budgetFields, checkAttributes, checkLinks, checkReservation } from "./planner-budgets";
+import { castOnCritical } from "../../lib/spirit-check";
 import { z } from "zod";
 import { buildEvidence, evidenceQuery } from "./planner-evidence";
 import type { MechanicsData, EffectEvidence } from "./planner-search";
 
 export const compatibilityQuery = evidenceQuery.omit({ focus: true }).extend({
+  ...budgetFields,
   level: z.coerce.number().int().min(1).max(100).optional(),
   mode: z.string().trim().min(1).max(160).optional(),
 });
@@ -10,7 +13,8 @@ export const compatibilityQuery = evidenceQuery.omit({ focus: true }).extend({
 type Effect = EffectEvidence;
 type Gem = {
   effects: Effect[];
-  ranks: MechanicsData["gems"][number]["ranks"];
+  family?: string;
+  ranks: (MechanicsData["gems"][number]["ranks"][number] & { spiritReservationFlat?: number })[];
 };
 type Weapon = MechanicsData["weapons"][number];
 type Status = "compatible" | "incompatible" | "unknown";
@@ -51,7 +55,8 @@ export function evaluateCompatibility(
   search: Parameters<typeof buildEvidence>[0],
   input: z.input<typeof compatibilityQuery>,
 ) {
-  const { level, mode, ...request } = compatibilityQuery.parse(input);
+  const parsed = compatibilityQuery.parse(input);
+  const { level, mode, str, dex, int, spirit, reserved, sockets, ...request } = parsed;
   const evidence = buildEvidence(search, request);
   const checks: { rule: string; status: Status; reason: string; id?: string }[] = [];
   function check(rule: string, pass: boolean | null, reason: string, id?: string) {
@@ -96,7 +101,28 @@ export function evaluateCompatibility(
       value == null ? "Unknown minimum level" : "Minimum character level " + value,
     );
   }
-  if (weapon) minimum("weaponLevel", weapon.req?.level);
+  const character = { str, dex, int };
+  if (weapon) {
+    minimum("weaponLevel", weapon.req?.level);
+    checkAttributes(check, "weaponAttributes", character, weapon.req);
+  }
+  // This single trigger rank was reviewed separately from the skill catalogue.
+  const reviewed =
+    active?.id === castOnCritical.id && rank?.rank === castOnCritical.rank
+      ? { str: 0, dex: 0, int: castOnCritical.int }
+      : rank?.reviewedAttributes;
+  if (rank) {
+    if (reviewed) checkAttributes(check, "skillAttributes", character, reviewed);
+    else
+      check("skillAttributes", null, "Gem attributes unverified. PoB estimates are advisory only.");
+  }
+  const spiritRemaining = checkReservation(
+    check,
+    { spirit, reserved },
+    rank?.spiritReservationFlat,
+    !!skill?.skillTypes?.includes("HasReservation"),
+    request.support.length > 0,
+  );
   if (skill) {
     const selected = modes?.filter(
       (s) => mode === undefined || s.label === mode || String(s.index) === mode,
@@ -134,6 +160,11 @@ export function evaluateCompatibility(
     }
   }
   const supports = evidence.sections.filter((s) => s.kind === "support").map(resolve);
+  checkLinks(
+    check,
+    supports.map((s) => s && { id: s.id, family: (s.facts as Gem).family }),
+    sockets,
+  );
   const rules = supports.map((s) => (s?.facts as Gem | undefined)?.effects[0]);
   for (const [i, rule] of rules.entries()) {
     const id = supports[i]?.id;
@@ -171,16 +202,18 @@ export function evaluateCompatibility(
   return {
     patch: evidence.patch,
     snapshotSha256: evidence.snapshotSha256,
-    scope: "Primary effect, weapon type, mode, character level and individual support types only",
-    request: { ...request, level, mode },
+    scope:
+      "Primary effect, weapon, mode, level, attributes, support types, families, free sockets and unmodified flat Spirit",
+    request: parsed,
+    spiritRemaining,
     weaponId: base?.id,
     skillId: active?.id,
     modes,
-    rank,
+    rank: rank && { ...rank, reviewedAttributes: reviewed },
     attributes:
-      rank?.reviewedAttributes && rank.pobAttributes
+      reviewed && rank?.pobAttributes
         ? (["str", "dex", "int"] as const).every(
-            (key) => rank.reviewedAttributes![key] === rank.pobAttributes![key],
+            (key) => reviewed[key] === rank.pobAttributes![key],
           )
           ? "agree"
           : "differ"
