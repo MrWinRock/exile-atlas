@@ -5,6 +5,10 @@ const amount = z
   .pipe(z.number().int().nonnegative())
   .optional();
 export const budgetFields = {
+  points: amount,
+  ascendancyPoints: amount,
+  lifeCostPerSecond: amount,
+  lifeRecoveryPerSecond: amount,
   str: amount,
   dex: amount,
   int: amount,
@@ -16,7 +20,7 @@ export const budgetFields = {
 type Budget = Partial<Record<keyof typeof budgetFields, number>>;
 type Attributes = Pick<Budget, "str" | "dex" | "int">;
 type Support = { id: string; family?: string } | undefined;
-type Check = (rule: string, pass: boolean | null, reason: string, id?: string) => void;
+export type Check = (rule: string, pass: boolean | null, reason: string, id?: string) => void;
 
 export function checkAttributes(
   check: Check,
@@ -75,21 +79,22 @@ export function checkReservation(
   { spirit, reserved }: Budget,
   flat: unknown,
   hasReservation: boolean,
-  linked: boolean,
+  unresolved: boolean,
 ) {
   if (spirit !== undefined && reserved !== undefined && reserved > spirit) {
     check("spirit", false, "Existing reservations exceed total Spirit");
     return;
   }
   if (flat == null && !hasReservation) return;
+  if (unresolved) {
+    check("spirit", null, "Resolve support links and reservation count before checking Spirit");
+    return;
+  }
   if (typeof flat !== "number" || !Number.isSafeInteger(flat) || flat < 0) {
     check("spirit", null, "Flat Spirit reservation unavailable");
     return;
   }
-  if (linked) {
-    check("spirit", null, `Base reservation ${flat} Spirit, linked modifiers unverified`);
-    return;
-  }
+
   if (spirit === undefined || reserved === undefined) {
     check("spirit", null, `Provide total and already reserved Spirit to check ${flat} Spirit`);
     return;
@@ -98,7 +103,32 @@ export function checkReservation(
   check(
     "spirit",
     remaining >= 0,
-    `Base reservation ${flat} Spirit, ${remaining < 0 ? -remaining + " short" : remaining + " remaining"}`,
+    `Reservation ${flat} Spirit, ${remaining < 0 ? -remaining + " short" : remaining + " remaining"}`,
   );
   return remaining;
+}
+
+export type Reservation = { spiritReservationFlat?: number; reservationMultiplier?: number };
+
+// CalcDefence floors the combined multiplier to four places, then rounds
+// once after applying it to the base and all flat extras. One instance only.
+export function linkedSpirit(base: Reservation, links: Reservation[]) {
+  const flat =
+    (base.spiritReservationFlat ?? 0) +
+    links.reduce((sum, r) => sum + (r.spiritReservationFlat ?? 0), 0);
+  const factors = [base, ...links].map((r) => 100 + (r.reservationMultiplier ?? 0));
+  const product = factors.reduce((n, f) => n * f, 1);
+  const multiplier = Math.floor((product * 10000) / 100 ** factors.length);
+  return Math.round((flat * multiplier) / 10000);
+}
+
+export function checkLifeBalance(check: Check, cost?: number, recovery?: number) {
+  if (cost === undefined && recovery === undefined) return;
+  if (cost === undefined || recovery === undefined) {
+    check("lifeBalance", null, "Provide both total life spent and effective recovery per second");
+    return;
+  }
+  const net = recovery - cost;
+  check("lifeBalance", net >= 0, `Supplied rates give ${net} net Life/s before incoming damage`);
+  return net;
 }

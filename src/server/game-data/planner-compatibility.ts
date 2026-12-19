@@ -1,4 +1,14 @@
-import { budgetFields, checkAttributes, checkLinks, checkReservation } from "./planner-budgets";
+import { checkPaths } from "./planner-paths";
+import { skills } from "../../lib/build-catalogue";
+import {
+  type Reservation,
+  linkedSpirit,
+  checkLifeBalance,
+  budgetFields,
+  checkAttributes,
+  checkLinks,
+  checkReservation,
+} from "./planner-budgets";
 import { castOnCritical } from "../../lib/spirit-check";
 import { z } from "zod";
 import { buildEvidence, evidenceQuery } from "./planner-evidence";
@@ -6,6 +16,16 @@ import type { MechanicsData, EffectEvidence } from "./planner-search";
 
 export const compatibilityQuery = evidenceQuery.omit({ focus: true }).extend({
   ...budgetFields,
+  passive: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^\d{1,12}$/),
+    )
+    .max(256)
+    .default([]),
+  leech: z.enum(["physical", "spell"]).optional(),
   level: z.coerce.number().int().min(1).max(100).optional(),
   mode: z.string().trim().min(1).max(160).optional(),
 });
@@ -14,7 +34,7 @@ type Effect = EffectEvidence;
 type Gem = {
   effects: Effect[];
   family?: string;
-  ranks: (MechanicsData["gems"][number]["ranks"][number] & { spiritReservationFlat?: number })[];
+  ranks: (MechanicsData["gems"][number]["ranks"][number] & Reservation)[];
 };
 type Weapon = MechanicsData["weapons"][number];
 type Status = "compatible" | "incompatible" | "unknown";
@@ -56,7 +76,23 @@ export function evaluateCompatibility(
   input: z.input<typeof compatibilityQuery>,
 ) {
   const parsed = compatibilityQuery.parse(input);
-  const { level, mode, str, dex, int, spirit, reserved, sockets, ...request } = parsed;
+  const {
+    level,
+    mode,
+    str,
+    dex,
+    int,
+    spirit,
+    reserved,
+    sockets,
+    passive,
+    points,
+    ascendancyPoints,
+    leech,
+    lifeCostPerSecond,
+    lifeRecoveryPerSecond,
+    ...request
+  } = parsed;
   const evidence = buildEvidence(search, request);
   const checks: { rule: string; status: Status; reason: string; id?: string }[] = [];
   function check(rule: string, pass: boolean | null, reason: string, id?: string) {
@@ -116,17 +152,11 @@ export function evaluateCompatibility(
     else
       check("skillAttributes", null, "Gem attributes unverified. PoB estimates are advisory only.");
   }
-  const spiritRemaining = checkReservation(
-    check,
-    { spirit, reserved },
-    rank?.spiritReservationFlat,
-    !!skill?.skillTypes?.includes("HasReservation"),
-    request.support.length > 0,
+  const path = checkPaths(search.tree, { ...request, passive, points, ascendancyPoints }, check);
+  const selected = modes?.filter(
+    (s) => mode === undefined || s.label === mode || String(s.index) === mode,
   );
   if (skill) {
-    const selected = modes?.filter(
-      (s) => mode === undefined || s.label === mode || String(s.index) === mode,
-    );
     check(
       "mode",
       !modes?.length || (selected?.length ?? 0) > 1 ? null : selected?.length === 1,
@@ -165,32 +195,124 @@ export function evaluateCompatibility(
     supports.map((s) => s && { id: s.id, family: (s.facts as Gem).family }),
     sockets,
   );
-  const rules = supports.map((s) => (s?.facts as Gem | undefined)?.effects[0]);
-  for (const [i, rule] of rules.entries()) {
-    const id = supports[i]?.id;
-    if (!rule || !skill) {
-      if (id) check("support", null, "Primary effect unavailable", id);
-      continue;
-    }
-    if (skill.cannotBeSupported || (skill.fromItem && rule.fromItem)) {
-      check("support", false, "Effect cannot accept this support", id);
+  const gems = supports.map((s) => s?.facts as Gem | undefined);
+  const rules = gems.map((g) => g?.effects[0]);
+  const types = new Set(skill?.skillTypes ?? []);
+  function eligible(rule: Effect | undefined) {
+    if (!skill || !rule) return null;
+    if (skill.cannotBeSupported || (skill.fromItem && rule.fromItem)) return false;
+    if (!skill.skillTypes?.length || rule.isTrigger) return null;
+    return supportTypes(rule, [...types], skill.minionSkillTypes ?? []);
+  }
+  // Retry rejected links as other supports add types. Recheck exclusions
+  // against the final set, including those on previously accepted links.
+  const accepted = new Set<number>();
+  for (let pass = 0; pass < rules.length; pass++) {
+    const before = types.size;
+    rules.forEach((rule, i) => {
+      if (!accepted.has(i) && eligible(rule)) {
+        accepted.add(i);
+        for (const type of rule?.addSkillTypes ?? []) types.add(type);
+      }
+    });
+    if (types.size === before) break;
+  }
+  const results = rules.map(eligible);
+  const uncertain = results.includes(null);
+  results.forEach((ok, i) => {
+    if (!supports[i]) return;
+    check(
+      "support",
+      uncertain ? null : ok,
+      uncertain
+        ? "Unresolved support interaction"
+        : ok
+          ? "Passes final support type rules"
+          : "Required types missing or excluded type present",
+      supports[i]?.id,
+    );
+  });
+  const linksValid =
+    results.every(Boolean) &&
+    !checks.some((c) => ["family", "sockets"].includes(c.rule) && c.status !== "compatible");
+  const linkRanks = gems.map((g) => g?.ranks[0]);
+  const unresolved = !linksValid || linkRanks.some((r) => !r) || types.has("MultipleReservation");
+  const reservation =
+    !unresolved &&
+    rank &&
+    (rank.spiritReservationFlat !== undefined ||
+      (!types.has("HasReservation") && linkRanks.some((r) => r?.spiritReservationFlat)))
+      ? linkedSpirit(
+          rank,
+          linkRanks.filter((r): r is NonNullable<typeof r> => !!r),
+        )
+      : undefined;
+  const spiritRemaining = checkReservation(
+    check,
+    { spirit, reserved },
+    reservation,
+    types.has("HasReservation") ||
+      rank?.spiritReservationFlat !== undefined ||
+      linkRanks.some((r) => r?.spiritReservationFlat !== undefined),
+    unresolved,
+  );
+
+  const allocated = new Set(path?.reachable);
+  const connected = search.tree.nodes.filter((n) => allocated.has(n.hash));
+  const lifeCostWarning = connected.some((n) => n.id === "AscendancyWitch2Notable3")
+    ? "Sanguimancy adds base Life cost equal to base Mana cost. Include it in total Life spent per second."
+    : undefined;
+  const netLifePerSecond = checkLifeBalance(check, lifeCostPerSecond, lifeRecoveryPerSecond);
+  if (leech) {
+    const label = selected?.length === 1 ? selected[0].label : undefined;
+    if (!skill?.skillTypes?.length || !label || !linksValid || types.has("UsedByProxy")) {
+      check("leech", null, "Resolve the mode, skill and support links before checking leech");
+    } else if (leech === "spell") {
+      const siphon = connected.some((n) => n.id === "AscendancyWitch2Notable6");
+      if (!types.has("Spell") || !types.has("Hit"))
+        check("leech", false, "Vitality Siphon requires spell hit damage");
+      else
+        check(
+          "leech",
+          siphon ? true : null,
+          siphon
+            ? "Vitality Siphon can leech spell hit damage"
+            : "No connected Vitality Siphon source verified",
+        );
+    } else if (!types.has("Hit") || !types.has("Attack")) {
+      check("leech", false, "Physical attack leech requires attack hits");
+    } else if (active?.id === skills["Ethereal Knives"].id && label === "Stealth") {
+      check("leech", false, "Spectral Impales in Stealth do not hit");
     } else if (
-      !skill.skillTypes?.length ||
-      rule.isTrigger ||
-      rules.some((other, j) => i !== j && (!other || other.addSkillTypes?.length))
+      (active?.id === skills["Lightning Arrow"].id && label === "Beam") ||
+      (active?.id === skills["Lightning Spear"].id &&
+        String(label).toLowerCase() === "lightning bolt")
     ) {
-      check("support", null, "Missing types or unresolved support interactions", id);
+      check("leech", false, "The reviewed mode converts all base physical damage");
     } else {
-      const result = supportTypes(rule, skill.skillTypes, skill.minionSkillTypes ?? []);
+      // Use the actual granted stat, not the support family or an increased-leech modifier.
+      const source = rules.find(
+        (rule) =>
+          rule?.statSets.length === 1 &&
+          Object.values(rule.statSets[0].constantStats ?? {}).some((pair) => {
+            if (!pair || typeof pair !== "object") return false;
+            const stat = pair as Record<string, unknown>;
+            return (
+              stat["1"] === "base_life_leech_from_physical_attack_damage_permyriad" &&
+              typeof stat["2"] === "number" &&
+              stat["2"] > 0
+            );
+          }),
+      );
+      const physical =
+        types.has("Physical") &&
+        (active?.id !== skills["Blade Vortex"].id || label !== "Extraction");
       check(
-        "support",
-        result,
-        result === null
-          ? "Incomplete type expression"
-          : result
-            ? "Primary effect passes support type rules"
-            : "Required types missing or excluded type present",
-        id,
+        "leech",
+        source && physical ? true : null,
+        source && physical
+          ? `${source.name} can leech if physical attack damage remains after conversion`
+          : "Physical hit damage or leech source unverified",
       );
     }
   }
@@ -203,9 +325,13 @@ export function evaluateCompatibility(
     patch: evidence.patch,
     snapshotSha256: evidence.snapshotSha256,
     scope:
-      "Primary effect, weapon, mode, level, attributes, support types, families, free sockets and unmodified flat Spirit",
+      "Primary effect, weapon, mode, level, attributes, support types, families, free sockets, single-instance Spirit, requested paths and potential leech sources",
     request: parsed,
     spiritRemaining,
+    path,
+    netLifePerSecond,
+    lifeCostWarning,
+    addedTypes: [...types].filter((t) => !skill?.skillTypes?.includes(t)),
     weaponId: base?.id,
     skillId: active?.id,
     modes,

@@ -256,16 +256,23 @@ export function indexMechanics(data: MechanicsData) {
           family: gem.gemFamily,
           effects: linked.map(evidence),
           ranks: gem.ranks.map((r) => {
-            const { cost, spiritReservationFlat, manaMultiplier, cooldown } =
+            const { cost, spiritReservationFlat, reservationMultiplier, manaMultiplier, cooldown } =
               primary.levels[r.effectRank] ?? {};
-            return { ...r, cost, spiritReservationFlat, manaMultiplier, cooldown };
+            return {
+              ...r,
+              cost,
+              spiritReservationFlat,
+              reservationMultiplier,
+              manaMultiplier,
+              cooldown,
+            };
           }),
         },
       },
       linked.map(effectText).join(" "),
     );
   }
-  return function search(input: Query) {
+  function search(input: Query) {
     const {
       q,
       id,
@@ -314,5 +321,8 @@ export function indexMechanics(data: MechanicsData) {
         .slice(offset, offset + limit)
         .map(({ file, ...e }) => ({ ...e, source: source(file) })),
     };
-  };
+  }
+  return Object.assign(search, {
+    tree: { nodes: data.nodes, classes: data.classes, ascendancies: data.ascendancies },
+  });
 }

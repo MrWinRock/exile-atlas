@@ -1,4 +1,7 @@
+import { checkPaths } from "../src/server/game-data/planner-paths";
 import {
+  linkedSpirit,
+  checkLifeBalance,
   checkReservation,
   checkLinks,
   checkAttributes,
@@ -74,4 +77,64 @@ test("reservations distinguish invalid budgets, missing costs and zero available
   checkReservation(record, budget, 0, true, false);
   expect(checkReservation(record, budget, 30, true, false)).toBe(-30);
   expect(results).toEqual([false, null, true, false]);
+});
+test("flat Spirit extras precede percentage modifiers and rounding", () => {
+  expect(
+    linkedSpirit({ spiritReservationFlat: 30 }, [
+      { spiritReservationFlat: 10 },
+      { reservationMultiplier: 20 },
+    ]),
+  ).toBe(48);
+  expect(linkedSpirit({ spiritReservationFlat: 30 }, [{ reservationMultiplier: 25 }])).toBe(38);
+  expect(
+    linkedSpirit({ spiritReservationFlat: 100 }, [
+      { reservationMultiplier: -10 },
+      { reservationMultiplier: 20 },
+    ]),
+  ).toBe(108);
+});
+test("life balance requires comparable measured rates", () => {
+  const results: (boolean | null)[] = [];
+  const record = (_: string, ok: boolean | null) => results.push(ok);
+  expect(checkLifeBalance(record, 30, 30)).toBe(0);
+  expect(checkLifeBalance(record, 30, 0)).toBe(-30);
+  checkLifeBalance(record, 30);
+  expect(results).toEqual([true, false, null]);
+});
+test("reject malformed passive hashes, point budgets and rates", () => {
+  for (const invalid of [
+    { passive: ["abc"] },
+    { points: -1 },
+    { ascendancyPoints: 1.5 },
+    { lifeRecoveryPerSecond: -1 },
+    { leech: "yes" },
+  ])
+    expect(
+      compatibilityQuery.safeParse({
+        class: "Witch",
+        weapon: "Crone Knife",
+        skill: "Blade Vortex",
+        ...invalid,
+      }).success,
+    ).toBe(false);
+});
+test("only allocated connectors count for reachability and free nodes cost zero", () => {
+  const tree = {
+    classes: [{ name: "Witch" }],
+    ascendancies: [],
+    nodes: [
+      { hash: "1", classStartIndex: [0, 1], out: ["2"] },
+      { hash: "2", id: "connector", isFree: true },
+      { hash: "3", id: "paid", out: ["2"] },
+    ],
+  };
+  const input = { class: "Witch", passive: ["2", "3"], points: 1 };
+  const checks: (boolean | null)[] = [];
+  const record = (_: string, ok: boolean | null) => checks.push(ok);
+  const result = checkPaths(tree, input, record);
+  expect(result?.points).toBe(1);
+  expect(result?.reachable).toEqual(["2", "3"]);
+  expect(checks).toEqual([true, true]);
+  expect(checkPaths(tree, { ...input, passive: ["3"] }, record)?.reachable).toEqual([]);
+  expect(checks.at(-1)).toBe(false);
 });

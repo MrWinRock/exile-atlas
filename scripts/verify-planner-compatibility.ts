@@ -109,6 +109,66 @@ assert.equal(result(caster, "support"), "compatible");
 assert.equal(result(caster, "weaponType"), "unknown");
 assert.equal(result({ ...caster, skill: "Spark" }, "skill"), "unknown");
 assert.equal(result({ ...caster, support: monk.support }, "support"), "incompatible");
+const linked = { ...trigger, sockets: 2, support: ["Clarity I", "Vitality I"], spirit: 150 };
+assert.equal(run(linked).spiritRemaining, 0);
+assert.equal(result({ ...linked, spirit: 149 }, "spirit"), "incompatible");
+const herald = {
+  ...linked,
+  skill: "Herald of Ash",
+  mode: "Buff",
+  rank: 4,
+  support: ["Clarity I", "Find Weakness"],
+};
+assert.equal(run(herald).spiritRemaining, 82);
+const knives = { ...mage, skill: "Ethereal Knives", mode: "Standard", rank: 1, sockets: 2 };
+for (const support of [
+  ["Magnified Area I", "Wildfire"],
+  ["Wildfire", "Magnified Area I"],
+]) {
+  const changed = { ...knives, support };
+  assert.equal(result(changed, "support"), "compatible");
+  assert.ok(run(changed).addedTypes.includes("Area"));
+}
+assert.equal(result({ ...knives, support: ["Magnified Area I"] }, "support"), "incompatible");
+const allocated = {
+  ...mage,
+  passive: ["4739", "8415", "59342", "23416"],
+  points: 1,
+  ascendancyPoints: 2,
+};
+assert.match(run(allocated).lifeCostWarning ?? "", /Sanguimancy/);
+assert.equal(
+  result({ ...allocated, leech: "physical", support: ["Life Leech II"] }, "leech"),
+  "compatible",
+);
+assert.equal(result({ ...allocated, leech: "physical", support: [] }, "leech"), "unknown");
+assert.equal(run(allocated).status, "compatible");
+assert.equal(run(allocated).path?.ascendancyPoints, 2);
+assert.equal(result({ ...allocated, ascendancyPoints: 1 }, "ascendancyPoints"), "incompatible");
+assert.equal(result({ ...allocated, points: 0 }, "points"), "incompatible");
+assert.equal(result({ ...allocated, points: undefined }, "points"), "unknown");
+assert.equal(result({ ...allocated, passive: ["23416", "59342"] }, "path"), "incompatible");
+assert.equal(result({ ...allocated, passive: ["18845"] }, "path"), "incompatible");
+assert.equal(result({ ...allocated, passive: ["4739", "18845"] }, "path"), "compatible");
+assert.equal(result({ ...allocated, passive: ["4739", "4739"] }, "path"), "incompatible");
+assert.equal(result({ ...allocated, passive: ["999999999"] }, "path"), "unknown");
+assert.equal(result({ ...allocated, ascendancy: "Infernalist" }, "path"), "incompatible");
+assert.equal(result({ ...allocated, leech: "physical" }, "leech"), "compatible");
+assert.equal(result({ ...allocated, leech: "spell" }, "leech"), "incompatible");
+assert.equal(result({ ...knives, mode: "Stealth", leech: "physical" }, "leech"), "incompatible");
+const spell = {
+  ...allocated,
+  skill: caster.skill,
+  mode: "Base",
+  support: [],
+  leech: "spell" as const,
+};
+assert.equal(result(spell, "leech"), "compatible");
+assert.equal(result({ ...spell, passive: ["23416"] }, "leech"), "unknown");
+assert.equal(
+  run({ ...allocated, lifeCostPerSecond: 31, lifeRecoveryPerSecond: 30 }).status,
+  "incompatible",
+);
 console.log(
   "Verified primary compatibility across Monk, Warrior, Witch and Sorceress",
   run(mage).snapshotSha256,
