@@ -24,8 +24,10 @@ import {
 import { useWorkspace } from "@/lib/workspace-store";
 import { Badge, Button, Field, Notice, PageTitle, SectionHeader } from "./ui";
 import { ItemImage, useItemImages } from "./artwork";
+import { BuildDiscovery } from "./build-discovery";
 import { BloodMageReader } from "./blood-mage-reader";
 export function Builds() {
+  const [discovering, setDiscovering] = useState(false);
   const [explore, setExplore] = useState(false);
   const { find, data: artwork } = useItemImages();
   const store = useWorkspace(),
@@ -89,8 +91,21 @@ export function Builds() {
           <div className="button-group">
             <Button
               variant="secondary"
+              aria-expanded={discovering}
+              onClick={() => {
+                setExplore(false);
+                setDiscovering(!discovering);
+              }}
+            >
+              {discovering ? "Close discovery" : "Discover builds"}
+            </Button>
+            <Button
+              variant="secondary"
               aria-expanded={explore}
-              onClick={() => setExplore(!explore)}
+              onClick={() => {
+                setDiscovering(false);
+                setExplore(!explore);
+              }}
             >
               {explore ? "Close preview" : "Explore builds"}
             </Button>
@@ -119,6 +134,17 @@ export function Builds() {
       />
       {message && <Notice error={error}>{message}</Notice>}
       {explore && <BloodMageReader />}
+      {discovering && (
+        <BuildDiscovery
+          onEdit={(build, id) => {
+            open(build, id);
+            setDiscovering(false);
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLInputElement>('.build-editor input[name="name"]')?.focus(),
+            );
+          }}
+        />
+      )}
       <div className="build-layout">
         <aside className="panel build-library">
           <SectionHeader title="Your library" aside={<Badge>{store.builds.length}</Badge>} />

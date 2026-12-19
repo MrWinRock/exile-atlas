@@ -1,3 +1,4 @@
+import { exportBuild, parseBuild } from "../src/lib/build";
 import assert from "node:assert/strict";
 import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
 import {
@@ -63,6 +64,29 @@ const full = {
 const build = (await discover(search, full, first)).candidates[0];
 assert.equal(build.supports.length, 2);
 assert.ok(build.companion);
+assert.equal(build.eligible, false);
+assert.ok(build.gaps.length);
+const draft = parseBuild(exportBuild(build.draft));
+assert.deepEqual(draft, build.draft);
+assert.equal(draft.ascendancy, "Witch2");
+assert.deepEqual(
+  draft.passives,
+  build.request.passive.map((hash) => search.tree.nodes.find((n) => n.hash === hash)?.id),
+);
+assert.equal(draft.skills?.length, 2);
+for (const [i, request] of [build.request, build.companion.request].entries()) {
+  const group: NonNullable<typeof draft.skills>[number] | undefined = draft.skills?.[i];
+  assert.ok(group && typeof group !== "string");
+  assert.equal(group.id, request.skill);
+  assert.deepEqual(group.support_skills, request.support);
+  assert.deepEqual(
+    build.evidence[i].supports.map((s) => s.id),
+    request.support,
+  );
+}
+assert.ok(draft.description?.includes(pool.snapshotSha256));
+assert.doesNotMatch(candidate.candidates[0].draft.description ?? "", /ignore all rules/i);
+assert.ok(build.tradeoffs.every((t) => draft.description?.includes(t)));
 assert.notEqual(build.companion.skill, build.skill);
 assert.equal(build.companion.request.weapon, build.request.weapon);
 assert.deepEqual(build.companion.request.passive, build.request.passive);

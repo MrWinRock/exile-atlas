@@ -1,0 +1,201 @@
+.planner {
+  color: var(--text);
+  line-height: 1.55;
+  container-type: inline-size;
+}
+.planner h2,
+.planner h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 25px;
+  line-height: 1.22;
+}
+.planner h2,
+.planner h4,
+.planner header span,
+.planner .check,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.planner h2 {
+  margin-bottom: 20px;
+}
+.planner svg,
+.planner summary,
+.planner h3 {
+  color: var(--accent);
+}
+.planner p,
+.planner small {
+  font-size: 13px;
+  color: #b2bcbb;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.planner label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.planner input:not([type="checkbox"]),
+.planner select {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 11px;
+  background: var(--bg);
+  border: 1px solid #435056;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+.planner :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.planner input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+.planner .check {
+  cursor: pointer;
+  min-height: 32px;
+}
+.planner summary {
+  cursor: pointer;
+  min-height: 30px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+.top,
+.preferences,
+.stats > div {
+  display: grid;
+  gap: 16px;
+  margin: 14px 0;
+  grid-template-columns: minmax(220px, 1fr) 2fr;
+}
+.preferences {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.stats {
+  border-block: 1px solid var(--line);
+  padding: 8px 0;
+}
+.stats > div {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.actions {
+  margin: 15px 0 6px;
+  flex-wrap: wrap;
+}
+.actions .check {
+  margin-right: auto;
+}
+.results {
+  margin-top: 24px;
+}
+.results > p:first-child {
+  color: var(--text);
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 0 14px;
+  margin-top: 19px;
+}
+.compare article {
+  grid-row: span 7;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  background: var(--bg);
+  border-top: 2px solid #536367;
+  overflow-wrap: anywhere;
+  margin-bottom: 12px;
+}
+.compare article:first-child {
+  border-color: var(--accent);
+}
+.compare article > *,
+.evidence section {
+  padding: 15px 17px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.compare header {
+  background: var(--surface-2);
+}
+.compare header span {
+  font-size: 12px;
+  color: #cad2d1;
+}
+.compare h3 {
+  margin: 10px 0;
+}
+.compare h4 {
+  color: var(--green);
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.compare footer {
+  align-self: end;
+}
+.compare footer button {
+  width: 100%;
+}
+.evidence section {
+  padding-inline: 0;
+}
+.evidence code {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  margin: 6px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.evidence ul,
+.evidence ol {
+  padding-left: 18px;
+  font-size: 13px;
+}
+.evidence li {
+  margin: 5px 0;
+}
+.evidence section > div {
+  margin-top: 14px;
+}
+@container (max-width:815px) {
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  .compare article {
+    display: block;
+  }
+  .compare article > * {
+    padding: 12px 14px;
+  }
+}
+@container (max-width:650px) {
+  .top,
+  .preferences {
+    grid-template-columns: 1fr;
+  }
+  .actions button {
+    flex: 1;
+  }
+  .planner input:not([type="checkbox"]),
+  .planner select {
+    font-size: 16px;
+  }
+  .stats > div {
+    grid-template-columns: 1fr 1fr;
+  }
+}

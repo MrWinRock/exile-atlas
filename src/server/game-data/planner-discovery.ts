@@ -3,6 +3,7 @@ import { ApiError } from "../responses";
 import { exactGem } from "./planner-build-checks";
 import { proposals, selectBuilds, type SelectionPolicy } from "./planner-selection";
 export { proposals } from "./planner-selection";
+import { rankOptions } from "./planner-ranking";
 import { routePlanner } from "./planner-routes";
 import { assemble, utilityPool } from "./planner-loadout";
 import { z } from "zod";
@@ -82,6 +83,7 @@ export function discoveryPool(search: Search, input: Request) {
     )
       throw new ApiError("Unknown weapon or skill ID");
   }
+  const excluded = new Set<string>();
   const nodes = search({ ...tree, kind: "passive", tag: "notable", limit: 6 }).results.map((n) => ({
     name: n.name,
     stat: String((n.facts.stats as string[] | undefined)?.[0] ?? "").slice(0, 120),
@@ -233,6 +235,9 @@ export function discoveryPool(search: Search, input: Request) {
             if (confirmed) break;
           }
         }
+        for (const c of result.checks)
+          if (c.status === "incompatible" && excluded.size < 3)
+            excluded.add(gem.name + " · " + c.reason);
         if (!result.rank || result.skillId !== gem.id || result.weaponId !== base.id) break;
         if (result.status !== "incompatible") {
           utilities ??= utilityPool(catalogue, terms, result.request, base, gem);
@@ -260,6 +265,8 @@ export function discoveryPool(search: Search, input: Request) {
   }
   return {
     controls,
+    branchId: branch.results[0].id,
+    exclusions: [...excluded],
     options,
     context: {
       ...tree,
@@ -319,32 +326,34 @@ export async function discover(
   const { picks, ...selection } = await selectBuilds(pool.context, policy);
   // Only materialize the checked server-side records. The model never supplies
   // IDs, allocations, status, budget values or display text.
-  const candidates = picks.flatMap(({ option, link }) => {
+  const ranked = picks.length
+    ? rankOptions(search, pool, picks, selection.source === "fallback")
+    : [];
+  const candidates = ranked.map(({ option, link, ...comparison }) => {
     const row = pool.options[option],
       choice = row.links[link];
     const { support, label, build } = choice;
     const result = build.main;
-    return [
-      {
-        weapon: row.weapon.name,
-        skill: row.skill.name,
-        support: support.name,
-        mode: label,
-        request: result.request,
-        rank: result.rank?.rank,
-        scope: result.scope,
-        lifeCostWarning: result.lifeCostWarning,
-        mainStatus: result.status,
-        status: build.status,
-        checks: result.checks,
-        supports: build.supports,
-        companion: build.companion,
-        budgets: build.budgets,
-        passiveTargets: row.route.targets,
-      },
-    ];
+    return {
+      ...comparison,
+      weapon: row.weapon.name,
+      skill: row.skill.name,
+      support: support.name,
+      mode: label,
+      request: result.request,
+      rank: result.rank?.rank,
+      scope: result.scope,
+      lifeCostWarning: result.lifeCostWarning,
+      mainStatus: result.status,
+      status: build.status,
+      checks: result.checks,
+      supports: build.supports,
+      companion: build.companion,
+      budgets: build.budgets,
+      passiveTargets: row.route.targets,
+    };
   });
-  return { patch, snapshotSha256, ...selection, candidates };
+  return { patch, snapshotSha256, ...selection, candidates, exclusions: pool.exclusions };
 }
 
 async function generateLocal(
