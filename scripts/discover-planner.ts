@@ -1,6 +1,11 @@
 import { parseArgs } from "node:util";
 import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
-import { discover, discoveryQuery } from "../src/server/game-data/planner-discovery";
+import { getRedis } from "../src/server/cache";
+import {
+  discover,
+  discoveryQuery,
+  discoveryPolicy,
+} from "../src/server/game-data/planner-discovery";
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
@@ -38,6 +43,14 @@ if (!parsed.success) {
   );
   process.exitCode = 1;
 } else {
-  const result = await discover(await loadKnowledge(), parsed.data);
-  console.log(JSON.stringify(result, null, 2));
+  try {
+    const result = await discover(
+      await loadKnowledge(),
+      parsed.data,
+      discoveryPolicy(new Request("http://127.0.0.1/planner-discovery")),
+    );
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    getRedis()?.disconnect();
+  }
 }

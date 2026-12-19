@@ -1,4 +1,5 @@
 // Manual integration check. Use a disposable local Redis instance.
+import { selectBuilds } from "../src/server/game-data/planner-selection";
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import { reserveCall } from "../src/server/build-intent";
@@ -47,6 +48,30 @@ try {
   process.env.TRUST_PROXY = "false";
   assert.equal(await burst((i) => call("192.0.2." + (i + 10), start + 86400000)), 4);
   assert.equal(await redis.get("build-ai:day:" + (day + 1)), "4");
+  // Retries compete with intent calls for the same atomic daily counter.
+  const retryDay = day + 2;
+  const time = retryDay * 86400000;
+  const request = new Request("http://localhost/");
+  const select = () =>
+    selectBuilds(
+      { options: [{ links: [{ status: "compatible" }] }] },
+      {
+        reserve: async () => ((await reserveCall(request, 3, time)) ? "allowed" : "budget"),
+        generate: async () => ({
+          output: { picks: [{ option: 0, link: 2 }] },
+          usage: { model: "fixture", inputTokens: 5, outputTokens: 3 },
+        }),
+      },
+    );
+  const retry = await select();
+  assert.equal(retry.reason, "invalid-output");
+  assert.equal(retry.attempts, 2);
+  const exhausted = await select();
+  assert.equal(exhausted.attempts, 1);
+  assert.equal(exhausted.reason, "budget");
+  assert.equal(await reserveCall(request, 3, time), false);
+  assert.equal(await redis.get("build-ai:day:" + retryDay), "3");
+  console.log({ discoveryAttempts: 3, blockedRetry: true });
   console.log({ visitorTTL, dailyTTL, admitted: 7, nextDayShared: 4 });
 } finally {
   redis.disconnect();

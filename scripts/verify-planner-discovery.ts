@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
-import { discover, discoveryQuery, discoveryPool } from "../src/server/game-data/planner-discovery";
+import {
+  discover as runDiscovery,
+  discoveryQuery,
+  discoveryPool,
+} from "../src/server/game-data/planner-discovery";
 
+function discover(
+  search: Parameters<typeof runDiscovery>[0],
+  input: Parameters<typeof runDiscovery>[1],
+  generate: Parameters<typeof runDiscovery>[2]["generate"],
+) {
+  return runDiscovery(search, input, { reserve: async () => "allowed", generate });
+}
 const search = await loadKnowledge();
 const stats = { str: 100, dex: 100, int: 100, level: 65, sockets: 2 };
 const witch = {
@@ -20,11 +31,7 @@ assert.ok(pool.options.every((o) => o.links.length <= 3));
 const usage = { model: "fixture", inputTokens: 0, outputTokens: 0 };
 const first = async () => ({
   output: {
-    picks: [
-      { option: 0, link: 0 },
-      { option: 0, link: 0 },
-      { option: 7, link: 0 },
-    ],
+    picks: [{ option: 0, link: 0 }],
   },
   usage,
 });
@@ -110,12 +117,26 @@ const blocked = await discover(search, { ...locked, lockWeapon: "Bow" }, async (
   throw Error("Empty pool must not call the provider");
 });
 assert.equal(blocked.candidates.length, 0);
-await assert.rejects(
-  discover(search, locked, async () => ({
-    output: { picks: [{ option: 0, link: 0, weapon: "invented" }] },
-    usage,
-  })),
-);
+const fallback = await discover(search, locked, async () => ({
+  output: { picks: [{ option: 0, link: 0, weapon: "invented" }] },
+  usage,
+}));
+assert.equal(fallback.source, "fallback");
+assert.equal(fallback.attempts, 2);
+assert.equal(fallback.reason, "invalid-output");
+assert.equal(fallback.candidates[0].skill, "Blade Vortex");
+assert.equal(fallback.candidates[0].request.lockWeapon, "Dagger");
+assert.equal(candidate.source, "ollama");
+assert.equal(blocked.attempts, 0);
+for (const invalid of [
+  { passive: ["999999999"] },
+  { otherSupport: ["unknown support"] },
+  { skill: "Metadata/Invented" },
+])
+  await assert.rejects(discover(search, { ...locked, ...invalid }, first));
+const badRank = await discover(search, { ...locked, rank: 1 }, first);
+assert.equal(badRank.attempts, 0);
+assert.equal(badRank.candidates.length, 0);
 for (const [base, ascendancy, lockWeapon, goal] of [
   ["Monk", "Invoker", "Quarterstaff", "cold melee"],
   ["Warrior", "Titan", "One Hand Mace", "slam"],

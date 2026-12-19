@@ -1,3 +1,4 @@
+import { boundedJson } from "./bounded-json";
 import { z } from "zod";
 import { scopeIntent, intentSchema, emptyIntent, localIntent } from "../lib/build-intent";
 
@@ -25,7 +26,7 @@ const format = z.toJSONSchema(intentSchema, { target: "draft-7" });
 const reply = z.object({
   done: z.literal(true),
   done_reason: z.literal("stop"),
-  message: z.object({ role: z.literal("assistant"), content: z.string() }),
+  message: z.object({ role: z.literal("assistant"), content: z.string().max(4096) }),
   prompt_eval_count: z.number().int().nonnegative(),
   eval_count: z.number().int().nonnegative(),
 });
@@ -55,7 +56,7 @@ export async function localChat(
     }),
   });
   if (!response.ok) throw new Error("Ollama unavailable");
-  const data = reply.parse(await response.json());
+  const data = reply.parse(await boundedJson(response, 32768));
   return data;
 }
 
