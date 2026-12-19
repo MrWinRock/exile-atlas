@@ -254,6 +254,14 @@ export function indexMechanics(data: MechanicsData) {
           additionalEffects: gem.additionalEffects,
           additionalStatSets: gem.additionalStatSets,
           family: gem.gemFamily,
+          attribute:
+            primary.support && [gem.reqStr, gem.reqDex, gem.reqInt].filter(Boolean).length === 1
+              ? gem.reqStr
+                ? "str"
+                : gem.reqDex
+                  ? "dex"
+                  : "int"
+              : undefined,
           effects: linked.map(evidence),
           ranks: gem.ranks.map((r) => {
             const { cost, spiritReservationFlat, reservationMultiplier, manaMultiplier, cooldown } =

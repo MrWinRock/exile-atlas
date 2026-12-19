@@ -44,12 +44,13 @@ export function checkAttributes(
   }
 }
 
-export function checkLinks(check: Check, supports: Support[], sockets?: number) {
-  if (!supports.length) return;
+export function checkLinks(check: Check, supports: Support[], sockets?: number, targetSlots = 0) {
+  const required = supports.length + targetSlots;
+  if (!required) return;
   check(
     "sockets",
-    sockets === undefined ? null : sockets >= supports.length,
-    `${supports.length} support sockets needed, ${sockets ?? "unknown"} free`,
+    sockets === undefined ? null : sockets >= required,
+    `${required} sockets needed, ${sockets ?? "unknown"} free`,
   );
   const ids = new Set<string>();
   const families = new Set<string>();

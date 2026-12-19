@@ -10,6 +10,15 @@ const { values } = parseArgs({
   options: {
     class: { type: "string" },
     ascendancy: { type: "string" },
+    lockClass: { type: "string" },
+    lockAscendancy: { type: "string" },
+    lockWeapon: { type: "string" },
+    lockSkill: { type: "string" },
+    effect: { type: "string" },
+    triggerTarget: { type: "string" },
+    instances: { type: "string" },
+    freeInstances: { type: "string" },
+    otherSupport: { type: "string", multiple: true },
     mode: { type: "string" },
     str: { type: "string" },
     dex: { type: "string" },
@@ -33,7 +42,7 @@ const { values } = parseArgs({
 const parsed = compatibilityQuery.safeParse(values);
 if (!parsed.success) {
   console.error(
-    'Usage: bun run planner:check --class Monk --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" [--ascendancy Invoker] [--support "Life Leech I"] [--mode Wave] [--level 50] [--rank 1] [--str 20 --dex 41 --int 41] [--sockets 2] [--spirit 120 --reserved 20] [--passive HASH --points N --ascendancyPoints N] [--leech physical|spell] [--lifeCostPerSecond N --lifeRecoveryPerSecond N]',
+    'Usage: bun run planner:check --class Monk --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" [--ascendancy Invoker] [--support "Life Leech I"] [--mode Wave] [--lockClass Monk --lockAscendancy Invoker --lockWeapon Quarterstaff --lockSkill "Glacial Cascade"] [--effect ID] [--triggerTarget ID] [--otherSupport NAME] [--instances N --freeInstances N] [--level 50] [--rank 1] [--str 20 --dex 41 --int 41] [--sockets 2] [--spirit 120 --reserved 20] [--passive HASH --points N --ascendancyPoints N] [--leech physical|spell] [--lifeCostPerSecond N --lifeRecoveryPerSecond N]',
   );
   process.exitCode = 1;
 } else {

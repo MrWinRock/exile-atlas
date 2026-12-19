@@ -1,3 +1,8 @@
+import {
+  checkCapacity,
+  checkLock,
+  reservationCount,
+} from "../src/server/game-data/planner-build-checks";
 import { checkPaths } from "../src/server/game-data/planner-paths";
 import {
   linkedSpirit,
@@ -137,4 +142,52 @@ test("only allocated connectors count for reachability and free nodes cost zero"
   expect(checks).toEqual([true, true]);
   expect(checkPaths(tree, { ...input, passive: ["3"] }, record)?.reachable).toEqual([]);
   expect(checks.at(-1)).toBe(false);
+});
+test("locks only constrain explicit selections and unresolved candidates stay unknown", () => {
+  const outcomes: (boolean | null)[] = [];
+  const record = (_: string, ok: boolean | null) => outcomes.push(ok);
+  checkLock(record, "weapon", undefined, ["Wand"]);
+  checkLock(record, "weapon", "dagger", ["Crone Knife", "Dagger"]);
+  checkLock(record, "weapon", "Wand", ["Crone Knife", "Dagger"]);
+  checkLock(record, "weapon", "Wand", []);
+  expect(outcomes).toEqual([true, false, null]);
+});
+test("support capacity pools all groups by attribute", () => {
+  const link = (attribute: string) => ({ id: attribute, facts: { attribute, effects: [] } });
+  const outcomes: (boolean | null)[] = [];
+  const totals = checkCapacity(
+    (_, ok) => outcomes.push(ok),
+    [link("str"), link("dex"), link("int"), link("dex")],
+    { str: 5, dex: 9 },
+  );
+  expect(totals).toEqual({ str: 5, dex: 10, int: 5 });
+  expect(outcomes).toEqual([true, false, null]);
+});
+test("free minions cannot exceed the active count", () => {
+  const outcomes: (boolean | null)[] = [];
+  const record = (_: string, ok: boolean | null) => outcomes.push(ok);
+  const types = ["MultipleReservation", "Minion"];
+  expect(reservationCount(record, types, 3, 3)).toBe(0);
+  expect(reservationCount(record, types, 2, 3)).toBeUndefined();
+  expect(reservationCount(record, types)).toBeUndefined();
+  expect(outcomes).toEqual([true, false, null]);
+});
+test("invalid instance counts and empty selectors are rejected", () => {
+  for (const invalid of [
+    { instances: 0 },
+    { freeInstances: -1 },
+    { instances: 1.5 },
+    { lockWeapon: " " },
+    { triggerTarget: "" },
+    { effect: "" },
+    { otherSupport: [""] },
+  ])
+    expect(
+      compatibilityQuery.safeParse({
+        class: "Witch",
+        weapon: "Crone Knife",
+        skill: "Blade Vortex",
+        ...invalid,
+      }).success,
+    ).toBe(false);
 });

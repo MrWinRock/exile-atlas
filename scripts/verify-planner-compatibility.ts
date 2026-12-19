@@ -51,6 +51,7 @@ const mage = {
   mode: "Blades",
   level: 41,
   dex: 41,
+  str: 5,
   int: 41,
   sockets: 1,
   rank: 11,
@@ -169,6 +170,70 @@ assert.equal(
   run({ ...allocated, lifeCostPerSecond: 31, lifeRecoveryPerSecond: 30 }).status,
   "incompatible",
 );
+assert.equal(
+  run({
+    ...mage,
+    lockClass: "Witch",
+    lockAscendancy: "Blood Mage",
+    lockWeapon: "Dagger",
+    lockSkill: "Blade Vortex",
+  }).status,
+  "compatible",
+);
+for (const lock of [
+  { lockClass: "Monk" },
+  { lockAscendancy: "Infernalist" },
+  { lockWeapon: "Wand" },
+  { lockSkill: "Spark" },
+]) {
+  assert.equal(run({ ...mage, ...lock }).status, "incompatible");
+}
+assert.equal(result({ ...monk, lockWeapon: "Staff" }, "weaponLock"), "incompatible");
+assert.equal(result({ ...monk, lockWeapon: "Quarterstaff" }, "weaponLock"), "compatible");
+assert.equal(result({ ...mage, str: 4 }, "capacity"), "incompatible");
+assert.equal(result({ ...mage, str: undefined }, "capacity"), "unknown");
+assert.equal(result({ ...mage, otherSupport: ["Life Leech I"] }, "capacity"), "incompatible");
+assert.equal(run({ ...mage, otherSupport: ["Life Leech I"], str: 10 }).status, "compatible");
+assert.equal(result({ ...mage, otherSupport: ["no such support"] }, "capacity"), "unknown");
+assert.equal(
+  result({ ...mage, otherSupport: ["Oisin's Oath", "Oisin's Oath"] }, "lineage"),
+  "incompatible",
+);
+const meta = { ...trigger, triggerTarget: caster.skill };
+const withProjectile = { ...meta, sockets: 2, support: ["Pierce I"] };
+assert.equal(result(withProjectile, "support"), "compatible");
+assert.equal(run(withProjectile).spiritRemaining, 0);
+assert.equal(result({ ...withProjectile, support: ["Arcane Surge"] }, "support"), "incompatible");
+assert.equal(run({ ...withProjectile, support: ["Clarity I"], spirit: 130 }).spiritRemaining, 0);
+assert.equal(result(meta, "trigger"), "compatible");
+assert.ok(run(meta).triggeredTypes?.includes("Triggered"));
+assert.equal(result({ ...meta, triggerTarget: "Spark" }, "trigger"), "unknown");
+assert.equal(result({ ...meta, triggerTarget: mage.skill }, "trigger"), "incompatible");
+assert.equal(
+  result(
+    { ...meta, triggerTarget: "Metadata/Items/Gem/SkillGemUniqueEarthboundTriggeredSpark" },
+    "trigger",
+  ),
+  "incompatible",
+);
+assert.equal(result({ ...meta, sockets: 0 }, "sockets"), "incompatible");
+assert.equal(result({ ...mage, triggerTarget: caster.skill }, "trigger"), "incompatible");
+const secondary = {
+  ...warrior,
+  skill: "Shockwave Totem",
+  effect: "ShockwaveTotemQuakePlayer",
+  mode: "Slam",
+};
+assert.equal(result(secondary, "mode"), "compatible");
+assert.equal(result(secondary, "support"), "compatible");
+assert.equal(result({ ...secondary, effect: "unrelated" }, "effect"), "unknown");
+assert.equal(result({ ...secondary, mode: "Totem" }, "mode"), "incompatible");
+const skeletons = { ...trigger, skill: "Skeletal Warrior", rank: 1, instances: 3, spirit: 200 };
+assert.equal(run(skeletons).spiritRemaining, 0);
+assert.equal(run({ ...skeletons, freeInstances: 1 }).spiritRemaining, 60);
+assert.equal(result({ ...skeletons, instances: undefined }, "spirit"), "unknown");
+assert.equal(result({ ...skeletons, spirit: 199 }, "spirit"), "incompatible");
+assert.equal(result({ ...trigger, instances: 2 }, "instances"), "incompatible");
 console.log(
   "Verified primary compatibility across Monk, Warrior, Witch and Sorceress",
   run(mage).snapshotSha256,

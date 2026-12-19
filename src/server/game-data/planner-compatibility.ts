@@ -1,3 +1,10 @@
+import {
+  buildFields,
+  checkLock,
+  checkCapacity,
+  exactGem,
+  reservationCount,
+} from "./planner-build-checks";
 import { checkPaths } from "./planner-paths";
 import { skills } from "../../lib/build-catalogue";
 import {
@@ -16,6 +23,7 @@ import type { MechanicsData, EffectEvidence } from "./planner-search";
 
 export const compatibilityQuery = evidenceQuery.omit({ focus: true }).extend({
   ...budgetFields,
+  ...buildFields,
   passive: z
     .array(
       z
@@ -71,6 +79,36 @@ export function supportTypes(rule: Rule, types: string[], minion: string[] = [])
   return matchesTypes(required, minion);
 }
 
+function applySupports(
+  skill: Effect | undefined,
+  rules: (Effect | undefined)[],
+  initial = skill?.skillTypes ?? [],
+) {
+  const types = new Set(initial);
+  function eligible(rule: Effect | undefined) {
+    if (!skill || !rule) return null;
+    if (skill.cannotBeSupported || (skill.fromItem && rule.fromItem)) return false;
+    if (!skill.skillTypes?.length || rule.isTrigger) return null;
+    return supportTypes(rule, [...types], skill.minionSkillTypes ?? []);
+  }
+  // Retry rejected links as other supports add types. Recheck exclusions
+  // against the final set, including those on previously accepted links.
+  const accepted = new Set<number>();
+  for (let pass = 0; pass < rules.length; pass++) {
+    const before = types.size;
+    rules.forEach((rule, i) => {
+      if (!accepted.has(i) && eligible(rule)) {
+        accepted.add(i);
+        for (const type of rule?.addSkillTypes ?? []) types.add(type);
+      }
+    });
+    if (types.size === before) break;
+  }
+  const results = rules.map(eligible);
+
+  return { types, results };
+}
+
 export function evaluateCompatibility(
   search: Parameters<typeof buildEvidence>[0],
   input: z.input<typeof compatibilityQuery>,
@@ -91,6 +129,15 @@ export function evaluateCompatibility(
     leech,
     lifeCostPerSecond,
     lifeRecoveryPerSecond,
+    lockClass,
+    lockAscendancy,
+    lockWeapon,
+    lockSkill,
+    otherSupport,
+    effect,
+    triggerTarget,
+    instances,
+    freeInstances,
     ...request
   } = parsed;
   const evidence = buildEvidence(search, request);
@@ -126,7 +173,31 @@ export function evaluateCompatibility(
   const weapon = base?.facts as Weapon | undefined;
   const active = resolve(section("skill"));
   const gem = active?.facts as Gem | undefined;
-  const skill = gem?.effects[0];
+  const primary = gem?.effects[0];
+  // Hidden effects can be internal grants of this visible gem. Only inspect its own linked records.
+  const skill = effect
+    ? gem?.effects.find((e) => e.id === effect && !e.support && !e.legacy)
+    : primary;
+  if (effect)
+    check(
+      "effect",
+      skill ? true : null,
+      skill ? "Selected linked active effect" : "No matching active effect on this gem",
+      effect,
+    );
+  const branch = section("ascendancy");
+  checkLock(check, "class", lockClass, [branch.total ? request.class : undefined]);
+  checkLock(
+    check,
+    "ascendancy",
+    lockAscendancy,
+    request.ascendancy && branch.total === 1
+      ? [branch.candidates[0].name, branch.candidates[0].id]
+      : [],
+  );
+  const family = weapon?.subType === "Warstaff" ? "Quarterstaff" : weapon?.type;
+  checkLock(check, "weapon", lockWeapon, [base?.name, base?.id, family]);
+  checkLock(check, "skill", lockSkill, [active?.name, active?.id]);
   const modes = skill?.statSets.map((s) => ({ index: s.index, label: s.label }));
   const rank =
     request.rank === undefined ? gem?.ranks[0] : gem?.ranks.find((r) => r.rank === request.rank);
@@ -161,20 +232,20 @@ export function evaluateCompatibility(
       "mode",
       !modes?.length || (selected?.length ?? 0) > 1 ? null : selected?.length === 1,
       selected?.length === 1
-        ? "Primary effect mode " + selected[0].label
-        : "Choose one listed primary effect mode",
+        ? "Selected effect mode " + selected[0].label
+        : "Choose one listed effect mode",
       active?.id,
     );
     if (rank) minimum("skillLevel", rank.level);
     else check("rank", null, "Rank unavailable in snapshot");
     if (weapon) {
-      const allowed = skill.weaponTypes;
+      const allowed = primary?.weaponTypes;
       const casterStaff = weapon.type === "Staff" && weapon.subType !== "Warstaff";
       const valid = !allowed?.length
         ? null
         : !allowed.includes(weapon.type)
           ? false
-          : casterStaff && skill.skillTypes?.includes("Attack")
+          : casterStaff && primary?.skillTypes?.includes("Attack")
             ? false
             : true;
       check(
@@ -182,7 +253,7 @@ export function evaluateCompatibility(
         valid,
         !allowed?.length
           ? "Weapon restriction unavailable"
-          : casterStaff && allowed.includes("Staff") && skill.skillTypes?.includes("Attack")
+          : casterStaff && allowed.includes("Staff") && primary?.skillTypes?.includes("Attack")
             ? "Staff attack requires a quarterstaff"
             : "Allowed types " + allowed.join(", "),
         base?.id,
@@ -194,30 +265,65 @@ export function evaluateCompatibility(
     check,
     supports.map((s) => s && { id: s.id, family: (s.facts as Gem).family }),
     sockets,
+    triggerTarget ? 1 : 0,
   );
+  const supportRequirements = checkCapacity(
+    check,
+    [...supports, ...otherSupport.map((term) => exactGem(search, "support", term))],
+    character,
+  );
+  const target = triggerTarget ? exactGem(search, "skill", triggerTarget) : undefined;
+  const targetSkill = (target?.facts as Gem | undefined)?.effects[0];
+  const triggers = gem?.effects.filter((e) => e.support && e.isTrigger && !e.legacy) ?? [];
+  const trigger = triggers.length === 1 ? triggers[0] : undefined;
+  let triggeredTypes: string[] | undefined;
+  if (triggerTarget) {
+    if (!primary || !targetSkill?.skillTypes?.length)
+      check("trigger", null, "Resolve trigger and target by exact gem IDs");
+    else if (!trigger)
+      check(
+        "trigger",
+        primary.skillTypes?.includes("TriggersOtherSkill") ? null : false,
+        "No unique linked trigger rule",
+        active?.id,
+      );
+    else {
+      const blocked =
+        targetSkill.cannotBeSupported ||
+        targetSkill.skillTypes.includes("Triggered") ||
+        targetSkill.skillTypes.includes("InbuiltTrigger") ||
+        target?.id === active?.id;
+      const ok = blocked
+        ? false
+        : supportTypes(trigger, targetSkill.skillTypes, targetSkill.minionSkillTypes ?? []);
+      if (ok)
+        triggeredTypes = [
+          ...new Set([...targetSkill.skillTypes, ...(trigger.addSkillTypes ?? [])]),
+        ];
+      check(
+        "trigger",
+        ok,
+        ok === null
+          ? "Missing trigger type expression"
+          : ok
+            ? "Target passes the trigger type rules"
+            : "Target is already triggered or fails the trigger type rules",
+        trigger.id,
+      );
+    }
+  }
   const gems = supports.map((s) => s?.facts as Gem | undefined);
   const rules = gems.map((g) => g?.effects[0]);
-  const types = new Set(skill?.skillTypes ?? []);
-  function eligible(rule: Effect | undefined) {
-    if (!skill || !rule) return null;
-    if (skill.cannotBeSupported || (skill.fromItem && rule.fromItem)) return false;
-    if (!skill.skillTypes?.length || rule.isTrigger) return null;
-    return supportTypes(rule, [...types], skill.minionSkillTypes ?? []);
-  }
-  // Retry rejected links as other supports add types. Recheck exclusions
-  // against the final set, including those on previously accepted links.
-  const accepted = new Set<number>();
-  for (let pass = 0; pass < rules.length; pass++) {
-    const before = types.size;
-    rules.forEach((rule, i) => {
-      if (!accepted.has(i) && eligible(rule)) {
-        accepted.add(i);
-        for (const type of rule?.addSkillTypes ?? []) types.add(type);
-      }
-    });
-    if (types.size === before) break;
-  }
-  const results = rules.map(eligible);
+  const { types, results: direct } = applySupports(skill, rules);
+  const triggered = triggeredTypes ? applySupports(targetSkill, rules, triggeredTypes) : undefined;
+  // Each socketed support may affect the host, the triggered spell or both.
+  // Added types must not leak between those two effects.
+  const results = direct.map((ok, i) => {
+    if (!triggerTarget || ok) return ok;
+    const other = triggered?.results[i];
+    if (other) return true;
+    return ok === null || other == null ? null : false;
+  });
   const uncertain = results.includes(null);
   results.forEach((ok, i) => {
     if (!supports[i]) return;
@@ -227,7 +333,9 @@ export function evaluateCompatibility(
       uncertain
         ? "Unresolved support interaction"
         : ok
-          ? "Passes final support type rules"
+          ? direct[i]
+            ? "Passes selected effect type rules"
+            : "Passes triggered target type rules"
           : "Required types missing or excluded type present",
       supports[i]?.id,
     );
@@ -235,13 +343,18 @@ export function evaluateCompatibility(
   const linksValid =
     results.every(Boolean) &&
     !checks.some((c) => ["family", "sockets"].includes(c.rule) && c.status !== "compatible");
-  const linkRanks = gems.map((g) => g?.ranks[0]);
-  const unresolved = !linksValid || linkRanks.some((r) => !r) || types.has("MultipleReservation");
+  const linkRanks = gems.flatMap((g, i) => (direct[i] ? [g?.ranks[0]] : []));
+  // The parent gem owns the reservation even when checking a granted subskill.
+  const parentTypes = primary?.skillTypes ?? [];
+  const paidInstances = primary
+    ? reservationCount(check, parentTypes, instances, freeInstances)
+    : undefined;
+  const unresolved = !linksValid || linkRanks.some((r) => !r) || paidInstances === undefined;
   const reservation =
     !unresolved &&
     rank &&
     (rank.spiritReservationFlat !== undefined ||
-      (!types.has("HasReservation") && linkRanks.some((r) => r?.spiritReservationFlat)))
+      (!parentTypes.includes("HasReservation") && linkRanks.some((r) => r?.spiritReservationFlat)))
       ? linkedSpirit(
           rank,
           linkRanks.filter((r): r is NonNullable<typeof r> => !!r),
@@ -250,8 +363,10 @@ export function evaluateCompatibility(
   const spiritRemaining = checkReservation(
     check,
     { spirit, reserved },
-    reservation,
-    types.has("HasReservation") ||
+    reservation === undefined || paidInstances === undefined
+      ? undefined
+      : reservation * paidInstances,
+    parentTypes.includes("HasReservation") ||
       rank?.spiritReservationFlat !== undefined ||
       linkRanks.some((r) => r?.spiritReservationFlat !== undefined),
     unresolved,
@@ -265,7 +380,13 @@ export function evaluateCompatibility(
   const netLifePerSecond = checkLifeBalance(check, lifeCostPerSecond, lifeRecoveryPerSecond);
   if (leech) {
     const label = selected?.length === 1 ? selected[0].label : undefined;
-    if (!skill?.skillTypes?.length || !label || !linksValid || types.has("UsedByProxy")) {
+    if (
+      !skill?.skillTypes?.length ||
+      !label ||
+      !linksValid ||
+      types.has("UsedByProxy") ||
+      (skill !== primary && primary?.skillTypes?.includes("SummonsTotem"))
+    ) {
       check("leech", null, "Resolve the mode, skill and support links before checking leech");
     } else if (leech === "spell") {
       const siphon = connected.some((n) => n.id === "AscendancyWitch2Notable6");
@@ -292,7 +413,8 @@ export function evaluateCompatibility(
     } else {
       // Use the actual granted stat, not the support family or an increased-leech modifier.
       const source = rules.find(
-        (rule) =>
+        (rule, i) =>
+          direct[i] &&
           rule?.statSets.length === 1 &&
           Object.values(rule.statSets[0].constantStats ?? {}).some((pair) => {
             if (!pair || typeof pair !== "object") return false;
@@ -325,9 +447,17 @@ export function evaluateCompatibility(
     patch: evidence.patch,
     snapshotSha256: evidence.snapshotSha256,
     scope:
-      "Primary effect, weapon, mode, level, attributes, support types, families, free sockets, single-instance Spirit, requested paths and potential leech sources",
+      "Selected effect, locks, weapon, mode, level, attributes, supplied build supports, trigger target types, sockets, Spirit, requested paths and potential leech sources",
     request: parsed,
     spiritRemaining,
+    paidInstances,
+    supportRequirements,
+    effectId: skill?.id,
+    linkedEffects: gem?.effects
+      .slice(1)
+      .map((e) => ({ id: e.id, name: e.name, support: e.support, trigger: e.isTrigger })),
+    triggerTargetId: target?.id,
+    triggeredTypes: triggered ? [...triggered.types] : undefined,
     path,
     netLifePerSecond,
     lifeCostWarning,
