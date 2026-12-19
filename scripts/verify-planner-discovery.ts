@@ -42,7 +42,70 @@ assert.match(candidate.candidates[0].request.weapon, /Daggers/);
 const leech = await discover(search, { ...locked, goal: "physical life leech" }, first);
 assert.equal(leech.candidates[0].mode, "Blades");
 assert.equal(leech.candidates[0].request.leech, "physical");
-assert.equal(leech.candidates[0].status, "compatible");
+assert.equal(leech.candidates[0].mainStatus, "compatible");
+const full = {
+  ...locked,
+  goal: "physical attack life leech",
+  points: 10,
+  ascendancyPoints: 4,
+  passive: ["8415"],
+  spirit: 100,
+  reserved: 20,
+  utilitySockets: 1,
+};
+const build = (await discover(search, full, first)).candidates[0];
+assert.equal(build.supports.length, 2);
+assert.ok(build.companion);
+assert.notEqual(build.companion.skill, build.skill);
+assert.equal(build.companion.request.weapon, build.request.weapon);
+assert.deepEqual(build.companion.request.passive, build.request.passive);
+assert.ok(build.request.passive.includes("8415"));
+assert.ok(!build.passiveTargets.some((n) => n.name === "Vitality Siphon"));
+assert.doesNotMatch(build.companion.effect ?? "", /\b(parry|buckler|shield)\b/i);
+assert.equal(build.status, "unknown");
+assert.equal(build.companion.status, "unknown");
+assert.equal(build.companion.request.lockSkill, undefined);
+assert.deepEqual(build.companion.request.otherSupport, build.request.support);
+assert.ok(build.budgets.points! <= 10 && build.budgets.ascendancyPoints! <= 4);
+assert.ok(build.budgets.spiritRemaining! >= 0 && build.budgets.spiritRemaining! <= 80);
+const tight = (
+  await discover(
+    search,
+    { ...full, points: 0, ascendancyPoints: 0, sockets: 1, utilitySockets: 0, spirit: 20 },
+    first,
+  )
+).candidates[0];
+assert.deepEqual(tight.request.passive, ["8415"]);
+assert.equal(tight.supports.length, 1);
+assert.equal(tight.budgets.spiritRemaining, 0);
+assert.equal(tight.companion?.supports.length ?? 0, 0);
+const monk = {
+  ...stats,
+  class: "Monk",
+  ascendancy: "Invoker",
+  lockWeapon: "Quarterstaff",
+  lockSkill: "Wave of Frost",
+  goal: "cold melee",
+  points: 10,
+  ascendancyPoints: 4,
+  utilitySockets: 1,
+  spirit: 100,
+  reserved: 20,
+  otherSupport: ["Life Leech I"],
+};
+const ice = (await discover(search, monk, first)).candidates[0];
+assert.equal(ice.companion?.skill, "Herald of Ice");
+assert.equal(ice.budgets.spiritRemaining, 50);
+assert.equal(ice.companion.supports.length, 1);
+assert.equal(
+  Object.values(ice.budgets.supportRequirements).reduce((a, b) => a + b, 0),
+  20,
+);
+assert.ok(ice.passiveTargets.length === 2);
+assert.ok(ice.request.passive.length > 2);
+const short = (await discover(search, { ...monk, spirit: 49 }, first)).candidates[0];
+assert.notEqual(short.companion?.skill, "Herald of Ice");
+assert.equal(short.budgets.spiritRemaining, 29);
 const blocked = await discover(search, { ...locked, lockWeapon: "Bow" }, async () => {
   throw Error("Empty pool must not call the provider");
 });
@@ -60,7 +123,18 @@ for (const [base, ascendancy, lockWeapon, goal] of [
 ]) {
   const result = await discover(
     search,
-    { ...stats, class: base, ascendancy, lockWeapon, goal },
+    {
+      ...stats,
+      class: base,
+      ascendancy,
+      lockWeapon,
+      goal,
+      points: 10,
+      ascendancyPoints: 4,
+      utilitySockets: 1,
+      spirit: 100,
+      reserved: 20,
+    },
     async (context) => {
       assert.ok(context.options.length >= 3);
       return { output: { picks: [0, 1, 2].map((option) => ({ option, link: 0 })) }, usage };
@@ -70,6 +144,8 @@ for (const [base, ascendancy, lockWeapon, goal] of [
   for (const c of result.candidates) {
     assert.equal(c.request.lockWeapon, lockWeapon);
     assert.ok(c.checks.every((check) => check.status !== "incompatible"));
+    assert.ok(c.companion);
+    assert.ok(c.companion.checks.every((check) => check.status !== "incompatible"));
     assert.ok(c.request.support[0].startsWith("Metadata/"));
   }
   console.log(base, result.candidates.map((c) => c.skill).join(", "));

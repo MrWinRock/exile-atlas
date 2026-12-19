@@ -17,6 +17,7 @@ const { values } = parseArgs({
     str: { type: "string" },
     int: { type: "string" },
     dex: { type: "string" },
+    utilitySockets: { type: "string" },
     sockets: { type: "string" },
     rank: { type: "string" },
     leech: { type: "string" },
@@ -33,7 +34,7 @@ const { values } = parseArgs({
 const parsed = discoveryQuery.safeParse(values);
 if (!parsed.success) {
   console.error(
-    'Usage: bun run planner:discover --class Monk --ascendancy Invoker --goal "cold melee" [--weapon Quarterstaff] [--level 65 --str 50 --dex 100 --int 100 --sockets 2]',
+    'Usage: bun run planner:discover --class Monk --ascendancy Invoker --goal "cold melee" [--weapon Quarterstaff] [--level 65 --str 50 --dex 100 --int 100 --sockets 2 --utilitySockets 1 --points 10 --ascendancyPoints 4 --spirit 100 --reserved 0]',
   );
   process.exitCode = 1;
 } else {
