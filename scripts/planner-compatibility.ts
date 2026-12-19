@@ -1,0 +1,30 @@
+import { parseArgs } from "node:util";
+import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
+import {
+  evaluateCompatibility,
+  compatibilityQuery,
+} from "../src/server/game-data/planner-compatibility";
+
+const { values } = parseArgs({
+  args: process.argv.slice(2),
+  options: {
+    class: { type: "string" },
+    ascendancy: { type: "string" },
+    mode: { type: "string" },
+    level: { type: "string" },
+    weapon: { type: "string" },
+    skill: { type: "string" },
+    support: { type: "string", multiple: true },
+    rank: { type: "string" },
+  },
+});
+const parsed = compatibilityQuery.safeParse(values);
+if (!parsed.success) {
+  console.error(
+    'Usage: bun run planner:check --class Monk --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" [--ascendancy Invoker] [--support "Life Leech I"] [--mode Wave] [--level 50] [--rank 1]',
+  );
+  process.exitCode = 1;
+} else {
+  const search = await loadKnowledge();
+  console.log(JSON.stringify(evaluateCompatibility(search, parsed.data)));
+}

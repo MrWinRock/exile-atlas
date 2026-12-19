@@ -107,6 +107,8 @@ function evidence(e: Effect) {
     statSets: e.statSets.map(statEvidence),
   };
 }
+export type EffectEvidence = ReturnType<typeof evidence>;
+
 function effectText(e: Effect) {
   const stats = e.statSets
     .map(statEvidence)

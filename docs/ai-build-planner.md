@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4B complete. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4C in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4C — Implement the universal compatibility engine, starting with weapon restrictions, skill modes, level and support rules. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4C — Continue with character attributes, support interactions and resource budgets. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -21,7 +21,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Phase 4 redesign · dynamic build discovery
 
-**Next — 4C, universal compatibility.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+**Phase 4C in progress — universal compatibility.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
 
 Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
 
@@ -45,7 +45,15 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
 
-### Phase 4B complete · Phase 4C handoff
+### Phase 4C started · primary compatibility
+
+- Run `bun run planner:check --class Witch --ascendancy "Blood Mage" --weapon "Crone Knife" --skill "Blade Vortex" --mode Blades --rank 11 --level 41 --support "Life Leech I"` after snapshot ingestion. Repeat `--support` up to three times. Use exact IDs for ambiguous names such as Spark. Omitted rank uses the first available rank. Select a primary stat set by exact label or index when several exist.
+- `evaluateCompatibility` in `src/server/game-data/planner-compatibility.ts` resolves full records by ID from the verified index. Explicit failures take priority over unknowns. Missing weapon restrictions, missing minimum levels and ambiguous selections remain unknown. A Staff attack distinguishes Warstaff from caster bases. Reviewed and estimated attributes are compared separately from level checks.
+- Individual support checks follow [pinned PoB CalcTools](https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/3d6df1a6600976d50131baa5698e606f31e51db5/src/Modules/CalcTools.lua) for postfix expressions, implicit alternatives, minion requirements and base exclusions. Link eligibility does not establish damage, leech or recovery in the selected mode. This is a library and CLI only. The preview, AI prompts and saved builds are unchanged.
+- Run `bun run scripts/verify-planner-compatibility.ts` for Monk, Warrior, Sorceress and Blood Mage regression cases and `bun run test` for unit tests. The example passes the scoped checks at level 41 and fails at 40. The snapshot lists 41 Dex and 41 Int for rank 11. Character attributes are not yet enforced.
+- **Continue 4C** — Check actual attributes, support families and capacity, added types, triggers, secondary effects and mode-specific mechanics. Validate Spirit and other costs, passive connectivity and points, recovery and locked preferences before ranking. Keep unknowns visible and verify imports in game.
+
+### Phase 4B complete
 
 Verified with 390 unit tests, 16 desktop and mobile checks, type checking, lint, a production build and all three snapshot verifiers. The production endpoint returned a 7,993-byte package for the Monk case with two supports and rejected rank 21.
 
@@ -56,7 +64,6 @@ Use the server function `buildEvidence(await loadKnowledge(), request)` for disc
 - Provide class, weapon and skill. Optionally specify ascendancy, passive focus, skill rank 1–20 and up to three repeated support selectors. The default skill rank is the first recorded rank. An unavailable requested rank stays null with a gap. Without focus the passive section samples notables.
 - Class filters apply only to ascendancies and passives. Gem roles come from primary effects. Lookup tries ID, normalized name, tag and all-word text in order. Matching records keep separate IDs and raw conditions. Treat alternatives as candidates. A name like Spark has two matches. Use a game ID to resolve it.
 - Schema 1 packages carry the snapshot hash, patch, a source list keyed by file, and independent sections. Use `total`, `remaining`, `match`, `gaps` and `omitted` to distinguish empty, ambiguous, partial and truncated evidence. Each section returns up to four candidates, or six for passives. A 24 KiB UTF-8 ceiling protects whole records and conditions. This is a transport budget. Apply provider token limits separately in 4D. Missing snapshot data returns 503 and invalid selectors return 400.
-- **Next in 4C** — Start with deterministic weapon, skill mode, rank and support checks. Look up complete records by ID when needed. Unresolved evidence stays unknown. Preserve ordered support operators and exclusions. Distinguish quarterstaves from caster staves. Compare reviewed requirements with source estimates. Cover Monk, Warrior, Sorceress and Blood Mage plus deliberately incompatible pairings. Validate Spirit, points, recovery and locked preferences before ranking.
 - All packages remain `unevaluated`. The seven fallback templates and existing player interface are unchanged. Dynamic candidate generation is scheduled for 4D.
 
 [Package builder](../src/server/game-data/planner-evidence.ts) · [HTTP endpoint](../src/app/api/planner-evidence/route.ts) · [Snapshot verifier](../scripts/verify-planner-evidence.ts)
