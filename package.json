@@ -6,6 +6,7 @@
     "dompurify": "3.4.16"
   },
   "scripts": {
+    "planner:discover": "bun run scripts/discover-planner.ts",
     "planner:check": "bun run scripts/planner-compatibility.ts",
     "planner:evidence": "bun run scripts/planner-evidence.ts",
     "planner:search": "bun run scripts/search-planner.ts",

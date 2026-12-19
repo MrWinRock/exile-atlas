@@ -79,6 +79,22 @@ export function supportTypes(rule: Rule, types: string[], minion: string[] = [])
   return matchesTypes(required, minion);
 }
 
+// A modifier to existing leech does not grant a source.
+export function grantsPhysicalLeech(rule: Effect | undefined) {
+  return (
+    rule?.statSets.length === 1 &&
+    Object.values(rule.statSets[0].constantStats ?? {}).some((pair) => {
+      if (!pair || typeof pair !== "object") return false;
+      const stat = pair as Record<string, unknown>;
+      return (
+        stat["1"] === "base_life_leech_from_physical_attack_damage_permyriad" &&
+        typeof stat["2"] === "number" &&
+        stat["2"] > 0
+      );
+    })
+  );
+}
+
 function applySupports(
   skill: Effect | undefined,
   rules: (Effect | undefined)[],
@@ -411,21 +427,7 @@ export function evaluateCompatibility(
     ) {
       check("leech", false, "The reviewed mode converts all base physical damage");
     } else {
-      // Use the actual granted stat, not the support family or an increased-leech modifier.
-      const source = rules.find(
-        (rule, i) =>
-          direct[i] &&
-          rule?.statSets.length === 1 &&
-          Object.values(rule.statSets[0].constantStats ?? {}).some((pair) => {
-            if (!pair || typeof pair !== "object") return false;
-            const stat = pair as Record<string, unknown>;
-            return (
-              stat["1"] === "base_life_leech_from_physical_attack_damage_permyriad" &&
-              typeof stat["2"] === "number" &&
-              stat["2"] > 0
-            );
-          }),
-      );
+      const source = rules.find((rule, i) => direct[i] && grantsPhysicalLeech(rule));
       const physical =
         types.has("Physical") &&
         (active?.id !== skills["Blade Vortex"].id || label !== "Extraction");

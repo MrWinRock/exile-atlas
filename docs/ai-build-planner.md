@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4C checker implemented. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4D in progress. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4D — Generate diverse candidates from evidence, enforce locks and validate each candidate before ranking. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4D — Expand candidate skill links to shared build budgets, complementary skills and passive choices. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -21,7 +21,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Phase 4 redesign · dynamic build discovery
 
-**Phase 4C checker implemented — Phase 4D next.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+**Phase 4D in progress — local candidate discovery.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
 
 Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
 
@@ -45,6 +45,14 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
 
+### Phase 4D started · local candidate discovery
+
+- After ingesting the locked snapshot, run Ollama locally with `qwen3-vl:4b-instruct` installed. Run `bun run planner:discover --class Witch --ascendancy "Blood Mage" --goal "fast physical attacks with life leech and critical hits" --weapon Dagger --skill "Blade Vortex" --level 65 --str 60 --dex 100 --int 100 --sockets 2`. Use `--lockWeapon Dagger` or `--lockSkill "Blade Vortex"` to require a choice. The requested class and ascendancy stay fixed. Goal text cannot change controls.
+- `src/server/game-data/planner-discovery.ts` retrieves ascendancy stats, weapon bases, active attacks or spells, and support effects. It samples up to eight distinct skills, one base per skill and three support choices each. The first available rank is the default. Leech links check up to four modes for evidence of a source. A local structured response selects up to three option and link pairs. The server resolves indexes to pinned IDs, rechecks combinations, removes duplicates and incompatible picks, and preserves unknowns. Returned requests can be passed to `evaluateCompatibility`.
+- Live Blood Mage smoke test used 1,813 input and 65 output tokens. Crone Knife with Blade Vortex (Blades) and Life Leech I, and Ethereal Knives (Standard) with Life Leech II passed the scoped checks. Broadsword with Sandblast stayed unknown. Invoker testing also retrieved Wave of Frost and Ice Strike beyond the templates. These are candidate skill links, without a full passive plan, DPS or sustain guarantee.
+- Run `bun run scripts/verify-planner-discovery.ts` for deterministic locked-snapshot cases across Witch, Monk, Warrior and Sorceress. Also run `bun run test` and `bun run scripts/verify-planner-compatibility.ts`. Discovery uses one loopback request per nonempty pool with a 60-second timeout and 180 output tokens. The existing intent model and UI are unchanged. No hosted provider or public discovery endpoint.
+- **Continue 4D** — Expand beyond one active skill and one support to complementary links, shared budgets and passive choices. Keep explicit unknowns. Phase 4E covers retries, quota and fallback before any public integration. Phase 4F covers ranking, comparison and editable drafts.
+
 ### Phase 4C · compatibility and build constraints
 
 - Run `bun run planner:check --class Witch --ascendancy "Blood Mage" --weapon "Crone Knife" --skill "Blade Vortex" --mode Blades --rank 11 --level 41 --str 5 --dex 41 --int 41 --sockets 1 --support "Life Leech I"` after snapshot ingestion. Repeat `--support` up to three times. Use exact IDs for ambiguous names such as Spark. Omitted rank uses the first available rank. Select a primary stat set by exact label or index when several exist.
@@ -62,7 +70,7 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - Append `--triggerTarget Metadata/Items/Gems/SkillGemSpark --sockets 2 --support "Pierce I"` to the Cast on Critical example. The target consumes a socket. Its granted trigger type excludes Arcane Surge. The checker evaluates supports independently on the host and target. Only host modifiers affect the host reservation. This checks one target's types, not target rank, energy generation, trigger rate or DPS.
 - The result lists linked effects. To check an internal active grant, run `bun run planner:check --class Warrior --ascendancy Titan --weapon "Wooden Club" --skill "Shockwave Totem" --effect ShockwaveTotemQuakePlayer --mode Slam --support "Life Leech I" --sockets 1 --str 20 --level 50`. The parent owns requirements and reservation. Hidden effects must be linked to the selected parent. Missing or unsupported effects stay unknown.
 - For MultipleReservation skills specify `--instances`. For minions, supply verified free copies via `--freeInstances` if applicable. Multiply after per-instance rounding. Skeletal Warrior rank 1 with three instances and one free reserves 120 Spirit. External modifiers, free-copy eligibility and minion limits need independent verification.
-- **Handoff** — Run `bun run test`, `bun run scripts/verify-planner-compatibility.ts`, `bun run scripts/verify-planner-search.ts` and `bun run scripts/verify-planner-evidence.ts` after refreshing the locked snapshot. Next, connect these checks to Phase 4D candidate generation. Preserve unknowns for unsupported conversions, complex triggers and unverified recovery. Keep the existing UI fallback until candidate validation is integrated.
+- **Handoff** — Run `bun run test`, `bun run scripts/verify-planner-compatibility.ts`, `bun run scripts/verify-planner-search.ts` and `bun run scripts/verify-planner-evidence.ts` after refreshing the locked snapshot. Preserve unknowns for unsupported conversions, complex triggers and unverified recovery. Keep the existing UI fallback until candidate validation is integrated.
 
 ### Phase 4B complete
 

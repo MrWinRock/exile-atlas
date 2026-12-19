@@ -30,10 +30,16 @@ const reply = z.object({
   eval_count: z.number().int().nonnegative(),
 });
 
-export async function interpretOllama(
-  prompt: string,
+export async function localChat(
+  request: {
+    model: string;
+    format: object;
+    messages: { role: string; content: string }[];
+    options: Record<string, number>;
+  },
   signal: AbortSignal,
   send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  timeoutMs = 30000,
 ) {
   const port = Number(process.env.BUILD_OLLAMA_PORT ?? 11434);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid Ollama port");
@@ -41,11 +47,26 @@ export async function interpretOllama(
     method: "POST",
     redirect: "error",
     headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     body: JSON.stringify({
-      model: "qwen3:4b",
+      ...request,
       think: false,
       stream: false,
+    }),
+  });
+  if (!response.ok) throw new Error("Ollama unavailable");
+  const data = reply.parse(await response.json());
+  return data;
+}
+
+export async function interpretOllama(
+  prompt: string,
+  signal: AbortSignal,
+  send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+) {
+  const data = await localChat(
+    {
+      model: "qwen3:4b",
       format,
       messages: [
         { role: "system", content: instructions },
@@ -56,10 +77,10 @@ export async function interpretOllama(
         { role: "user", content: prompt },
       ],
       options: { temperature: 0, seed: 42, num_ctx: 2048, num_predict: 128 },
-    }),
-  });
-  if (!response.ok) throw new Error("Ollama unavailable");
-  const data = reply.parse(await response.json());
+    },
+    signal,
+    send,
+  );
   const intent = intentSchema.parse(JSON.parse(data.message.content));
   // Do not suggest an unrelated weapon for an unsupported or negated request.
   const suppressedWeapon =
