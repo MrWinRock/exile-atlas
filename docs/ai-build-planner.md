@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4B in progress. Phase 4A complete. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4B complete. Phase 3 verified with local Ollama and Redis.** Open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4B — Combine the indexed results into bounded evidence bundles for cross-class requests. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Next task** — Phase 4C — Implement the universal compatibility engine, starting with weapon restrictions, skill modes, level and support rules. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -21,7 +21,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Phase 4 redesign · dynamic build discovery
 
-**Current work — 4B, searchable mechanics.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+**Next — 4C, universal compatibility.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
 
 Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
 
@@ -45,6 +45,22 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
 
+### Phase 4B complete · Phase 4C handoff
+
+Verified with 390 unit tests, 16 desktop and mobile checks, type checking, lint, a production build and all three snapshot verifiers. The production endpoint returned a 7,993-byte package for the Monk case with two supports and rejected rank 21.
+
+Use the server function `buildEvidence(await loadKnowledge(), request)` for discovery. It reads one verified index version per package. No AI calls, saved builds or credentials are involved.
+
+- On a fresh checkout of `codex/ai-build-planner`, run `bun run planner:ingest` then `bun run scripts/verify-planner.ts`, `bun run scripts/verify-planner-search.ts` and `bun run scripts/verify-planner-evidence.ts`. Run `bun test tests/planner-search.test.ts` for offline fixtures.
+- Try `bun run planner:evidence --class Monk --ascendancy Invoker --weapon "Wrapped Quarterstaff" --skill "Glacial Cascade" --rank 1 --support "Life Leech I" --focus cold`. The read-only endpoint accepts the same fields, for example `GET /api/planner-evidence?class=Warrior&ascendancy=Titan&weapon=Wooden%20Club&skill=Rolling%20Slam&support=Life%20Leech%20I`.
+- Provide class, weapon and skill. Optionally specify ascendancy, passive focus, skill rank 1–20 and up to three repeated support selectors. The default skill rank is the first recorded rank. An unavailable requested rank stays null with a gap. Without focus the passive section samples notables.
+- Class filters apply only to ascendancies and passives. Gem roles come from primary effects. Lookup tries ID, normalized name, tag and all-word text in order. Matching records keep separate IDs and raw conditions. Treat alternatives as candidates. A name like Spark has two matches. Use a game ID to resolve it.
+- Schema 1 packages carry the snapshot hash, patch, a source list keyed by file, and independent sections. Use `total`, `remaining`, `match`, `gaps` and `omitted` to distinguish empty, ambiguous, partial and truncated evidence. Each section returns up to four candidates, or six for passives. A 24 KiB UTF-8 ceiling protects whole records and conditions. This is a transport budget. Apply provider token limits separately in 4D. Missing snapshot data returns 503 and invalid selectors return 400.
+- **Next in 4C** — Start with deterministic weapon, skill mode, rank and support checks. Look up complete records by ID when needed. Unresolved evidence stays unknown. Preserve ordered support operators and exclusions. Distinguish quarterstaves from caster staves. Compare reviewed requirements with source estimates. Cover Monk, Warrior, Sorceress and Blood Mage plus deliberately incompatible pairings. Validate Spirit, points, recovery and locked preferences before ranking.
+- All packages remain `unevaluated`. The seven fallback templates and existing player interface are unchanged. Dynamic candidate generation is scheduled for 4D.
+
+[Package builder](../src/server/game-data/planner-evidence.ts) · [HTTP endpoint](../src/app/api/planner-evidence/route.ts) · [Snapshot verifier](../scripts/verify-planner-evidence.ts)
+
 ### Phase 4B · searchable mechanics
 
 Verified with 386 unit tests, 16 desktop and mobile planner checks, type checking, lint and a production build. The production API returned Vitality Siphon and Glacial Cascade and rejected a result limit of 500.
@@ -59,7 +75,7 @@ Search accepts exact case-sensitive `id` or passive hash, `kind`, `class`, `asce
 
 The pinned snapshot yields 27 ascendancies, 5,421 named passives with IDs, 410 visible weapons, 1,239 gems and 1,235 standalone effects. Unnamed or ID-less passive records, hidden weapons and hidden or legacy standalone effects are omitted. Hidden secondary effects can appear as evidence on parent gems. Check `gaps` before using any result. Preserve the patch, snapshot hash, source revision, source file, record IDs and stat-set indices when passing facts to downstream stages.
 
-**Next handoff** — Finish 4B by building bounded evidence bundles for a requested class, weapon, gem and support across separate searches. Preserve ambiguity and unknowns, and test the bundles on the Monk, Warrior and Sorceress cases. Phase 4C owns eligibility and point checks. No browser search panel or dynamic AI recommendation changes are included in this checkpoint.
+This search checkpoint feeds the completed 4B evidence packages above.
 
 [Search index](../src/server/game-data/planner-search.ts) · [Verified loader](../src/server/game-data/planner-knowledge.ts) · [HTTP route](../src/app/api/planner-search/route.ts) · [Offline tests](../tests/planner-search.test.ts) · [Snapshot checks](../scripts/verify-planner-search.ts)
 
@@ -125,6 +141,7 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [x] Add bows, spears, Lightning Arrow, Lightning Spear, Deadeye and Pathfinder with reviewed projectile examples.
 - [x] Verify tree, weapon, gem, effect, rank and support ingestion online and offline.
 - [x] Search verified mechanics by ID, class, ascendancy, tag and text with source evidence.
+- [x] Combine class, weapon, skill and support records into bounded, source-linked evidence packages.
 - [ ] Complete dynamic discovery and validation through stages 4A–4G.
 
 ### Follow-up backlog

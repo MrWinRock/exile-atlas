@@ -6,6 +6,7 @@
     "dompurify": "3.4.16"
   },
   "scripts": {
+    "planner:evidence": "bun run scripts/planner-evidence.ts",
     "planner:search": "bun run scripts/search-planner.ts",
     "planner:ingest": "bun run scripts/ingest-planner.ts",
     "dev": "bun --bun next dev --hostname 127.0.0.1",

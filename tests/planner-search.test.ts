@@ -1,3 +1,5 @@
+import { buildEvidence, maxEvidenceBytes } from "../src/server/game-data/planner-evidence";
+import { GET as getPackage } from "../src/app/api/planner-evidence/route";
 import { test, expect } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -151,5 +153,108 @@ test("a stale digest fails closed and a replaced file cannot reuse a cached inde
   } finally {
     await unlink(file);
     await rmdir(dir);
+  }
+});
+const request = {
+  class: "Monk",
+  ascendancy: "Invoker",
+  weapon: "Warstaff",
+  skill: "Frost Wave",
+  focus: "cold",
+  support: ["Cold Hits"],
+};
+const rank = { rank: 1, effectRank: 8, level: 26, pobAttributes: null, reviewedAttributes: null };
+const active = { ...gem, tags: { cold: true, support: true }, ranks: [rank] };
+const mixed: MechanicsData = {
+  ...fixture,
+  effects: [
+    { ...primary, levels: { 8: { levelRequirement: 26, cost: { Mana: 8 } } } },
+    { ...secondary, hidden: false },
+  ],
+  gems: [
+    active,
+    { ...active, gameId: "gem-B" },
+    {
+      ...gem,
+      gameId: "support-C",
+      name: "Cold Hits",
+      grantedEffectId: "Bonus",
+      tags: { support: true },
+      additionalEffects: [],
+      unresolved: [],
+      ranks: [rank],
+    },
+  ],
+};
+const discover = indexMechanics(mixed);
+test("discovery keeps independent slots, role boundaries, costs and effect provenance", () => {
+  const bundle = buildEvidence(discover, request);
+  expect(bundle.compatibility).toBe("unevaluated");
+  const [branch, weapon, skill, support, passives] = bundle.sections;
+  expect(branch.candidates[0].id).toBe("Monk1");
+  expect(weapon.match).toBe("tag");
+  expect(skill.candidates.map((c) => c.id)).toEqual(["gem-A", "gem-B"]);
+  expect(skill.candidates[0].gaps).toContain("Unavailable secondary effect Unknown");
+  expect(skill.candidates[0].details?.selectedRank).toMatchObject({
+    rank: 1,
+    effectRank: 8,
+    cost: { Mana: 8 },
+  });
+  expect(support.candidates[0].details?.effects).toMatchObject([
+    { id: "Bonus", requireSkillTypes: ["Hit", "Cold", "AND"], file: "sup_int.lua" },
+  ]);
+  expect(passives.candidates.map((c) => c.id)).toEqual(["two"]);
+  expect(new Set(bundle.sources.map((s) => s.file)).size).toBe(bundle.sources.length);
+  expect(bundle.sources.find((s) => s.file === "sup_int.lua")?.revision).toBe(lock.pobCommit);
+  expect(buildEvidence(discover, { ...request, support: ["gem-A"] }).sections[3].total).toBe(0);
+});
+test("missing class path and rank stay explicit without filtering the weapon or choosing a fallback", () => {
+  const { sections } = buildEvidence(discover, {
+    ...request,
+    class: "Witch",
+    skill: "gem-B",
+    rank: 7,
+    support: ["missing", "Cold Hits"],
+  });
+  expect(sections.map((s) => s.total)).toEqual([0, 1, 1, 0, 1, 0]);
+  expect(sections[2].match).toBe("id");
+  expect(sections[2].candidates[0].details?.selectedRank).toBeNull();
+  expect(sections[2].candidates[0].gaps).toContain("Rank unavailable");
+  expect(sections[3].match).toBe("missing");
+});
+test("byte limits preserve identifiers and whole conditions, even with multibyte source text", () => {
+  const large = { ...primary, description: "雪".repeat(maxEvidenceBytes) };
+  const index = indexMechanics({
+    ...mixed,
+    effects: [large, mixed.effects[1]],
+    gems: [
+      ...Array.from({ length: 7 }, (_, n) => ({ ...active, gameId: "skill" + n })),
+      mixed.gems[2],
+    ],
+  });
+  const bundle = buildEvidence(index, request);
+  expect(Buffer.byteLength(JSON.stringify(bundle))).toBeLessThanOrEqual(maxEvidenceBytes);
+  expect(bundle.sections[2]).toMatchObject({ total: 7, remaining: 3 });
+  expect(bundle.sections[2].candidates[0]).toMatchObject({ id: "skill0", omitted: true });
+  expect(bundle.sections[3].candidates[0].details?.effects).toBeDefined();
+  expect(buildEvidence(index, request)).toEqual(bundle);
+});
+test("the evidence endpoint rejects invalid or excessive selectors", async () => {
+  for (const suffix of [
+    "&rank=21",
+    "&rank=0",
+    "&rank=1.2",
+    "&skill=two",
+    "&class=more",
+    "&support=a&support=b&support=c&support=d",
+    "&focus=!!!",
+    "&action=save",
+  ]) {
+    const res = await getPackage(
+      new Request(
+        "http://localhost/api/planner-evidence?class=Witch&weapon=Bow&skill=Spark" + suffix,
+      ),
+    );
+    expect(res.status).toBe(400);
   }
 });

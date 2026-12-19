@@ -6,6 +6,8 @@ const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
   allowPositionals: true,
   options: {
+    name: { type: "string" },
+    role: { type: "string" },
     id: { type: "string" },
     kind: { type: "string" },
     class: { type: "string" },

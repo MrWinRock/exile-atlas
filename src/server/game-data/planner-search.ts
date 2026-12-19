@@ -8,17 +8,26 @@ type Effect = Joined["effects"][number] & {
   description?: string;
   hidden?: boolean;
   legacy?: boolean;
+  fromItem?: boolean;
+  fromTree?: boolean;
+  isTrigger?: boolean;
+  isLineage?: boolean;
+  castTime?: number;
   cannotBeSupported?: boolean;
   ignoreMinionTypes?: boolean;
 };
 export type MechanicsData = ReturnType<typeof parsePlannerTree> &
-  Pick<Joined, "gems" | "effects"> &
-  Pick<ReturnType<typeof parsePlannerWeapons>, "weapons">;
+  Pick<Joined, "gems"> & { effects: Effect[] } & Pick<
+    ReturnType<typeof parsePlannerWeapons>,
+    "weapons"
+  >;
 const kind = z.enum(["ascendancy", "passive", "weapon", "gem", "effect"]);
 const term = z.string().trim().min(1).max(160);
 export const searchQuery = z.strictObject({
   q: z.string().trim().max(160).optional(),
   id: term.optional(),
+  name: term.optional(),
+  role: z.enum(["skill", "support"]).optional(),
   kind: kind.optional(),
   class: term.optional(),
   ascendancy: term.optional(),
@@ -81,6 +90,11 @@ function evidence(e: Effect) {
     description: e.description,
     hidden: e.hidden,
     legacy: e.legacy,
+    fromItem: e.fromItem,
+    fromTree: e.fromTree,
+    isTrigger: e.isTrigger,
+    isLineage: e.isLineage,
+    castTime: e.castTime,
     support: e.support,
     weaponTypes: e.weaponTypes,
     skillTypes: e.skillTypes,
@@ -133,6 +147,8 @@ export function indexMechanics(data: MechanicsData) {
       set.add(i);
     }
     post("kind:" + entry.kind);
+    post("name:" + normalize(entry.name));
+    if (entry.kind === "gem") post("role:" + entry.facts.role);
     for (const id of [entry.id, ...aliases]) post("id:" + id);
     if (entry.base) post("class:" + normalize(entry.base));
     if (entry.ascendancy) post("asc:" + normalize(entry.ascendancy));
@@ -195,7 +211,7 @@ export function indexMechanics(data: MechanicsData) {
     );
   }
   const effects = new Map<string, Effect>();
-  for (const e of data.effects as Effect[]) {
+  for (const e of data.effects) {
     effects.set(e.id, e);
     if (e.hidden || e.legacy) continue;
     add(
@@ -232,19 +248,37 @@ export function indexMechanics(data: MechanicsData) {
         gaps,
         facts: {
           primary: primary.id,
+          role: primary.support ? "support" : "skill",
           additionalEffects: gem.additionalEffects,
           additionalStatSets: gem.additionalStatSets,
           family: gem.gemFamily,
           effects: linked.map(evidence),
-          ranks: gem.ranks,
+          ranks: gem.ranks.map((r) => {
+            const { cost, spiritReservationFlat, manaMultiplier, cooldown } =
+              primary.levels[r.effectRank] ?? {};
+            return { ...r, cost, spiritReservationFlat, manaMultiplier, cooldown };
+          }),
         },
       },
       linked.map(effectText).join(" "),
     );
   }
   return function search(input: Query) {
-    const { q, id, kind, tag, class: base, ascendancy, offset, limit } = searchQuery.parse(input);
+    const {
+      q,
+      id,
+      name,
+      role,
+      kind,
+      tag,
+      class: base,
+      ascendancy,
+      offset,
+      limit,
+    } = searchQuery.parse(input);
     const keys: string[] = [];
+    if (name) keys.push("name:" + normalize(name));
+    if (role) keys.push("role:" + role);
     if (id) keys.push("id:" + id);
     if (kind) keys.push("kind:" + kind);
     if (tag) keys.push("tag:" + normalize(tag));
@@ -252,7 +286,11 @@ export function indexMechanics(data: MechanicsData) {
     if (ascendancy) keys.push("asc:" + normalize(ascendancy));
     if (q) {
       if (postings.has("id:" + q)) keys.push("id:" + q);
-      else keys.push(...words(q).map((w) => "word:" + w));
+      else {
+        const tokens = words(q);
+        if (!tokens.length) keys.push("invalid");
+        keys.push(...tokens.map((w) => "word:" + w));
+      }
     }
     const sets = keys.map((k) => postings.get(k)).sort((a, b) => (a?.size ?? 0) - (b?.size ?? 0));
     const found = [...(sets[0] ?? [])]
