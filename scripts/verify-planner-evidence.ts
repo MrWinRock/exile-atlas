@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { buildEvidence, maxEvidenceBytes } from "../src/server/game-data/planner-evidence";
-import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
-import lock from "./planner-sources.lock.json";
-const search = await loadKnowledge();
+import { loadKnowledge, lock } from "./planner-verification";
+const search = loadKnowledge();
 const scenarios = [
   {
     class: "Monk",

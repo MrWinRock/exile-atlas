@@ -1,6 +1,6 @@
 import { exportBuild, parseBuild } from "../src/lib/build";
 import assert from "node:assert/strict";
-import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
+import { loadKnowledge } from "./planner-verification";
 import {
   discover as runDiscovery,
   discoveryQuery,
@@ -14,7 +14,7 @@ function discover(
 ) {
   return runDiscovery(search, input, { reserve: async () => "allowed", generate });
 }
-const search = await loadKnowledge();
+const search = loadKnowledge();
 const stats = { str: 100, dex: 100, int: 100, level: 65, sockets: 2 };
 const witch = {
   ...stats,

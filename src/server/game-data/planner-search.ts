@@ -1,5 +1,5 @@
 import { z } from "zod";
-import lock from "../../../scripts/planner-sources.lock.json";
+import reviewed from "../../../scripts/planner-sources.lock.json";
 import type { parsePlannerTree, parsePlannerWeapons } from "./planner-import";
 import type { joinEffects } from "./planner-effects";
 
@@ -63,16 +63,19 @@ const words = (s: string) =>
 function enabled(tags: Record<string, boolean> = {}) {
   return Object.keys(tags).filter((k) => tags[k]);
 }
-const sources = new Map(
-  lock.sources.map((src) => [
-    src.file,
-    { ...src, revision: src.file === "tree.json" ? lock.treeCommit : lock.pobCommit },
-  ]),
-);
-function source(file: string) {
-  const info = sources.get(file);
-  if (!info) throw new Error("Unpinned planner source " + file);
-  return info;
+function sourceLookup(lock: typeof reviewed) {
+  const sources = new Map(
+    lock.sources.map((src) => [
+      src.file,
+      { ...src, revision: src.file === "tree.json" ? lock.treeCommit : lock.pobCommit },
+    ]),
+  );
+  function source(file: string) {
+    const info = sources.get(file);
+    if (!info) throw new Error("Unpinned planner source " + file);
+    return info;
+  }
+  return source;
 }
 function statEvidence(set: {
   index: number;
@@ -82,7 +85,7 @@ function statEvidence(set: {
 }) {
   return { index: set.index, label: set.label, stats: set.stats, constantStats: set.constantStats };
 }
-function evidence(e: Effect) {
+function evidence(e: Effect, source: ReturnType<typeof sourceLookup>) {
   return {
     id: e.id,
     name: e.name,
@@ -135,7 +138,8 @@ function effectText(e: Effect) {
 
 // Index search evidence separately from compatibility decisions. No class defaults
 // on gems or weapons: the user's class must not hide cross-class candidates.
-export function indexMechanics(data: MechanicsData) {
+export function indexMechanics(data: MechanicsData, lock = reviewed) {
+  const source = sourceLookup(lock);
   const entries: Entry[] = [];
   const postings = new Map<string, Set<number>>();
   function add(entry: Entry, text = "", aliases: string[] = []) {
@@ -224,7 +228,7 @@ export function indexMechanics(data: MechanicsData) {
         file: e.file,
         tags: [...(e.skillTypes ?? []), ...(e.support ? ["support"] : [])],
         gaps: e.name ? [] : ["Unnamed effect"],
-        facts: evidence(e),
+        facts: evidence(e, source),
       },
       effectText(e),
     );
@@ -262,7 +266,7 @@ export function indexMechanics(data: MechanicsData) {
                   ? "dex"
                   : "int"
               : undefined,
-          effects: linked.map(evidence),
+          effects: linked.map((e) => evidence(e, source)),
           ranks: gem.ranks.map((r) => {
             const { cost, spiritReservationFlat, reservationMultiplier, manaMultiplier, cooldown } =
               primary.levels[r.effectRank] ?? {};

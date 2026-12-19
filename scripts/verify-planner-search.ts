@@ -1,9 +1,8 @@
 // Real-data smoke checks. Run after planner:ingest, independently of offline unit tests.
 import assert from "node:assert/strict";
-import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
-import lock from "./planner-sources.lock.json";
+import { loadKnowledge, lock } from "./planner-verification";
 const start = performance.now();
-const search = await loadKnowledge();
+const search = loadKnowledge();
 const built = Math.round(performance.now() - start);
 const counts = Object.fromEntries(
   (["ascendancy", "passive", "weapon", "gem", "effect"] as const).map((kind) => [

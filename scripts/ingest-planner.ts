@@ -3,41 +3,13 @@ import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { joinEffects, parseEffects } from "../src/server/game-data/planner-effects";
-import blood from "../src/lib/blood-mage.json";
-import { catalogueVersion } from "../src/lib/build-catalogue";
+import reviewed from "./planner-sources.lock.json";
 import {
   parsePlannerTree,
   parsePlannerGems,
   parsePlannerWeapons,
 } from "../src/server/game-data/planner-import";
 
-const pob =
-  "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/" +
-  catalogueVersion.pob +
-  "/src/Data/";
-const sources: Record<string, string> = {
-  "tree.json":
-    "https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/" +
-    blood.commit +
-    "/data.json",
-  "Gems.lua": pob + "Gems.lua",
-};
-for (const type of [
-  "axe",
-  "bow",
-  "claw",
-  "crossbow",
-  "dagger",
-  "flail",
-  "mace",
-  "sceptre",
-  "spear",
-  "staff",
-  "sword",
-  "talisman",
-  "wand",
-])
-  sources[type + ".lua"] = pob + "Bases/" + type + ".lua";
 export const effectFiles = [
   "act_dex",
   "act_str",
@@ -48,11 +20,42 @@ export const effectFiles = [
   "other",
   "minion",
 ].map((name) => name + ".lua");
-for (const file of effectFiles) sources[file] = pob + "Skills/" + file;
-const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-const folder = "data/planner/" + catalogueVersion.patch;
+export type Pins = Pick<typeof reviewed, "treeCommit" | "treeRevision" | "patch" | "pobCommit">;
+function sourceList(pins: Pins) {
+  const pob =
+    "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/" +
+    pins.pobCommit +
+    "/src/Data/";
+  const sources: Record<string, string> = {
+    "tree.json":
+      "https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/" +
+      pins.treeCommit +
+      "/data.json",
+    "Gems.lua": pob + "Gems.lua",
+  };
+  for (const type of [
+    "axe",
+    "bow",
+    "claw",
+    "crossbow",
+    "dagger",
+    "flail",
+    "mace",
+    "sceptre",
+    "spear",
+    "staff",
+    "sword",
+    "talisman",
+    "wand",
+  ])
+    sources[type + ".lua"] = pob + "Bases/" + type + ".lua";
+  for (const file of effectFiles) sources[file] = pob + "Skills/" + file;
+  return sources;
+}
+export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const folder = "data/planner/" + reviewed.patch;
 const lock = "scripts/planner-sources.lock.json";
-async function atomic(file: string, content: string) {
+export async function atomic(file: string, content: string) {
   await mkdir(dirname(file), { recursive: true });
   const tmp = file + "." + randomUUID() + ".tmp";
   try {
@@ -63,7 +66,8 @@ async function atomic(file: string, content: string) {
   }
 }
 
-export function buildSnapshot(files: Record<string, string>) {
+export function buildSnapshot(files: Record<string, string>, pins: Pins = reviewed) {
+  const sources = sourceList(pins);
   const tree = parsePlannerTree(files["tree.json"]);
   const { gems, effects, diagnostics, counts } = joinEffects(
     effectFiles.flatMap((file) => parseEffects(file, files[file])),
@@ -79,10 +83,10 @@ export function buildSnapshot(files: Record<string, string>) {
   const metadata = {
     schema: 2,
     diagnostics,
-    patch: catalogueVersion.patch,
-    treeCommit: blood.commit,
-    treeRevision: blood.revision,
-    pobCommit: catalogueVersion.pob,
+    patch: pins.patch,
+    treeCommit: pins.treeCommit,
+    treeRevision: pins.treeRevision,
+    pobCommit: pins.pobCommit,
     sources: Object.entries(sources).map(([file, url]) => ({
       file,
       url,
@@ -119,17 +123,15 @@ export async function publish(
     throw new Error("Snapshot differs from reviewed lock. Inspect a staged import.");
   await atomic(path, snapshot.content);
 }
-async function main() {
-  const args = process.argv.slice(2);
-  if (args.some((a) => !["--stage", "--offline"].includes(a)))
-    throw new Error("Use --stage or --offline");
+export async function ingest(pins: Pins, folder: string, offline: boolean) {
+  const sources = sourceList(pins);
   const files: Record<string, string> = {};
   const entries = Object.entries(sources);
   for (let i = 0; i < entries.length; i += 4)
     await Promise.all(
       entries.slice(i, i + 4).map(async ([file, url]) => {
         const path = folder + "/raw/" + file;
-        if (args.includes("--offline")) {
+        if (offline) {
           files[file] = await readFile(path, "utf8");
           return;
         }
@@ -143,7 +145,13 @@ async function main() {
         files[file] = source;
       }),
     );
-  const snapshot = buildSnapshot(files);
+  return buildSnapshot(files, pins);
+}
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.some((a) => !["--stage", "--offline"].includes(a)))
+    throw new Error("Use --stage or --offline");
+  const snapshot = await ingest(reviewed, folder, args.includes("--offline"));
   const { counts, rejected, snapshotSha256 } = snapshot.manifest;
   if (args.includes("--stage")) {
     await atomic(

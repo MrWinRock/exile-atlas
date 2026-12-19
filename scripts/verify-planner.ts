@@ -1,10 +1,9 @@
 // Run after planner:ingest. Check real source joins separately from network-free unit tests.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import lock from "./planner-sources.lock.json";
+import { content, lock } from "./planner-verification";
 import { skills, supports, gemRequirements, type Skill } from "../src/lib/build-catalogue";
 import type { joinEffects } from "../src/server/game-data/planner-effects";
-const content = await Bun.file("data/planner/" + lock.patch + "/snapshot.json").text();
 assert.equal(createHash("sha256").update(content).digest("hex"), lock.snapshotSha256);
 const { gems, effects } = JSON.parse(content) as ReturnType<typeof joinEffects>;
 const byId = new Map(effects.map((e) => [e.id, e]));

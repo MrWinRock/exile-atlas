@@ -18,6 +18,9 @@ function fields(body: string, depth: number, names: string[]) {
     const key = match[1];
     if (Object.hasOwn(result, key)) throw new Error("Repeated field " + key);
     let value = match[2];
+    // PoB annotates these flags with the granting item or passive.
+    if (key === "fromItem" || key === "fromTree")
+      value = value.replace(/^(true|false),\s+--[^\n]*$/, "$1");
     if (value.trim() === "{") {
       const start = i;
       while (++i < lines.length && lines[i] !== prefix + "}," && lines[i] !== prefix + "}") {}

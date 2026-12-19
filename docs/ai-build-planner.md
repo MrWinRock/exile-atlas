@@ -4,9 +4,9 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 4F complete.** Open **Builds → Discover builds** to compare up to three snapshot-backed choices and save a new draft. AI selection is optional. For the earlier examples open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 4G complete.** Open **Builds → Discover builds** to compare up to three snapshot-backed choices and save a new draft. AI selection is optional. For the earlier examples open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
 
-**Next task** — Phase 4G after approval — Detect patch changes, stage snapshots, compare coverage and run regressions before promotion. Verify skill and passive IDs in the game before claiming import compatibility. Keep issues #3 through #9 separate.
+**Proposed next task** — Issue #2 release validation after approval. Verify game imports, skill behavior and recovery. Keep issues #3 through #9 separate.
 
 **Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
 
@@ -21,7 +21,7 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Phase 4 redesign · dynamic build discovery
 
-**Phase 4F complete — ranked comparisons and editable drafts.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
+**Phase 4G complete — patch detection, staged verification and reviewed promotion.** The seven existing templates remain regression fixtures and fallbacks. Coverage starts at 71 explained nodes across four ascendancies. Importing a record does not establish that a combination works.
 
 Players can ask for an unusual class, weapon, skill or playstyle. Weapon preferences are soft unless locked. AI searches versioned facts, proposes combinations by stable ID and explains validated choices. The application enforces compatibility, budgets, character requirements and export integrity. Preserve unknowns and patch conflicts. External research can supply cited leads for missing interactions, subject to verification before use.
 
@@ -45,6 +45,16 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
 
+### Phase 4G complete · patch detection and promotion
+
+1. On a fresh clone run `bun run planner:ingest` to restore the reviewed baseline. Run `bun run planner:patch check` to compare the GGG main commit and Git tree plus the PoB default branch with the reviewed pins. The version parsed from the GGG commit title is a hint. A new PoB commit alone does not establish a game release.
+2. Run `bun run planner:patch refresh` to detect upstream changes and automatically stage and verify changed revisions. This is an on-demand command. No background job or automatic promotion is enabled. For a manual review use `bun run planner:patch stage [patch]` and `bun run planner:patch verify <sha256>`. Use `stage --offline` to rehearse with the reviewed raw cache.
+3. Inspect `data/planner/staging/<sha256>/diff.json`, `candidate.lock.json` and `snapshot.json`. The report covers source files, count changes, added, removed and modified record IDs, rejected rows and missing evidence. The cache is local and ignored by Git. Candidate verifiers use the candidate hash and source revisions. The running application reads only the reviewed lock.
+4. Verify the patch label and refresh the reviewed catalogue and ascendancy pins as described below. Choose a distinct version directory, for example a reviewed revision suffix such as `-r2` for a same-patch correction. After explicit review use `bun run planner:patch promote <sha256>`. It repeats ingestion, search, evidence, compatibility, provider fixture, ranking and draft export checks. It checks the baseline and coverage, rebuilds from cached sources, writes a versioned snapshot and atomically replaces the lock last. Rerun `bun run planner:ingest` to populate the versioned raw cache, run the full tests, then rebuild and restart. Commit the reviewed lock with its matching reader and catalogue updates. For rollback restore the previous reviewed files together, ingest and rebuild. The prior snapshot remains available.
+- **Live rehearsal** — GGG `73854d1` still reported 1.0.0 preview. PoB `3f59c11` changed nine source files, four gems and 447 existing effects, adding eight effects and ten stat sets. No weapon, ascendancy or passive records changed. The parser now accepts annotated item and passive grant flags without evaluating Lua. Both the reviewed baseline and candidate `d1d733b0f4e781d6ce84777f0857e9e0af94d1e3e895695fa4f2f3b32a461d2f` passed verification. No promotion or deployment occurred. The active snapshot remains `b7b2841d…`.
+- **Verification** — 426 unit tests, 22 production browser tests across desktop and mobile, TypeScript, targeted ESLint and production build passed. The offline rebuild matched the active hash and the tracked lock was unchanged. Provider regressions use deterministic fixtures. The previous live Ollama and Redis results are recorded under Phase 4F. Hosted billing, actual game imports, sustain and damage remain unverified.
+- **Proposed next after approval** — Release validation for issue #2. Test the library export in game, check skill behavior and recovery, and record reproducible outcomes. Keep follow-ups #3–9 separate.
+
 ### Phase 4F complete · compare and save discovery results
 
 - Open **Builds → Discover builds**. Review the example character and budgets. Try Blood Mage with Dagger and Blade Vortex. A preference may yield to a stronger choice. Lock a choice to require it. Locking Bow and Blade Vortex together gives no result. Changing an input clears stale results. **Explore builds** still opens the reviewed examples.
@@ -53,8 +63,6 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - Compare skill links, conditional recovery, trade-offs, Spirit, point costs and required support attributes. Expand evidence for descriptions, sources, game IDs, passive stats and validation reasons. **Needs verification** marks unresolved checks. Neither sustained recovery nor DPS is established.
 - **Save new draft** creates a separate library entry without replacing the open editor. **Edit draft** opens that saved copy. The original snapshot fingerprint, explanations and cautions stay in the notes. Edits do not rerun discovery. Verify IDs in game before claiming import compatibility.
 - **Verification** — 421 unit tests, TypeScript, targeted ESLint, four snapshot verifiers, production build and 22 desktop/mobile browser tests passed. In production loopback with a one-call Redis cap, snapshot-only comparison used zero attempts. Ollama then selected Blade Vortex, Bonespear Field and Bonestorm for the locked dagger. The next request returned three local options without another call. Run `bun run planner:ingest` before snapshot tests on a fresh clone. `bun run scripts/verify-planner-discovery.ts` covers draft export and reparse. `bun run test:e2e e2e/planner-discovery.spec.ts` covers save, edit, reload, locks and simulated quota fallback.
-- **Next after approval** — Phase 4G. Detect patch changes, stage new snapshots, diff coverage and run compatibility, provider and export regressions before promotion. Keep #3–9 separate.
-
 ### Phase 4E complete · validation, quota and fallback
 
 - Use the Phase 4D CLI command below or send the same fields as JSON to same-origin `POST /api/planner-discovery` with numeric budgets and arrays for repeated inputs. Requests and model evidence are each limited to 16 KiB. Responses use `Cache-Control: no-store`. Invalid inputs return 400, oversized bodies 413, unsupported content types 415 and wrong origins 403. Missing or altered snapshot data stops discovery with 503 on the API.
@@ -137,7 +145,7 @@ The network and offline imports matched the locked digest. The snapshot verifier
 
 [Effect parser](../src/server/game-data/planner-effects.ts) · [Pinned attribute formula](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/3d6df1a6600976d50131baa5698e606f31e51db5/src/Modules/CalcTools.lua) · [Glacial Cascade](https://poe2db.tw/us/Glacial_Cascade) · [Rolling Slam](https://poe2db.tw/us/Rolling_Slam) · [Spark](https://poe2db.tw/us/Spark)
 
-For a patch update, run `bun run planner:ingest --stage` after updating the source pins. Compare `data/planner/<patch>/candidate.lock.json` with [the reviewed lock](../scripts/planner-sources.lock.json). Inspect the candidate snapshot and rejected rows before replacing the lock. Staging leaves the verified snapshot intact. Rerun the default import and [ingestion tests](../tests/planner-import.test.ts) after review. Gem attribute weights are source metadata and cannot replace rank-specific requirements.
+For a patch update follow the Phase 4G instructions above. The legacy planner:ingest --stage command rehearses the reviewed pins only. Gem attribute weights are source metadata and cannot replace rank-specific requirements.
 
 ### Initial Phase 4 examples
 
@@ -187,7 +195,7 @@ Use **Builds → Explore builds**. Try “Hybrid dagger with Bonestorm”, revie
 - [x] Verify tree, weapon, gem, effect, rank and support ingestion online and offline.
 - [x] Search verified mechanics by ID, class, ascendancy, tag and text with source evidence.
 - [x] Combine class, weapon, skill and support records into bounded, source-linked evidence packages.
-- [ ] Complete dynamic discovery and validation through stages 4A–4G.
+- [x] Complete dynamic discovery and validation through stages 4A–4G.
 
 ### Follow-up backlog
 

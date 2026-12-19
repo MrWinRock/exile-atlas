@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { loadKnowledge } from "../src/server/game-data/planner-knowledge";
+import { loadKnowledge } from "./planner-verification";
 import { evaluateCompatibility } from "../src/server/game-data/planner-compatibility";
 
-const search = await loadKnowledge();
+const search = loadKnowledge();
 const monk = {
   class: "Monk",
   ascendancy: "Invoker",
