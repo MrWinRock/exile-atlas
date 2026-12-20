@@ -4,17 +4,17 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 5 in progress (5A–5C active; 5D–5E planned).** Open **Builds → Discover builds** to compare up to three snapshot-backed choices and save a new draft. AI selection is optional. For the earlier examples open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing and in-game manual validation remain pending.
+**Phase 5A–5C automated implementation and validation complete; Phase 5D–5E pending.** Open **Builds → Discover builds** to compare up to three snapshot-backed choices, generate a full 9-stage progression guide (Act 1 through Pinnacle prep) with interactive GGG-coordinate passive tree, save to library, export `.build` or standalone offline HTML, and print/save PDF. Manual in-game PoE 2 gameplay validation (`docs/phase5c-manual-validation-checklist.md`) and hosted AI evaluation (Phase 5D) remain pending.
 
-**Next task** — Execute Phase 5A (recommendation quality and mechanics validation), Phase 5B (complete AI build guide generation and offline HTML / `.build` export), and Phase 5C (automated validation and reference builds with manual in-game checklist). Keep issues #3 through #9 separate. Do not implement 5D or 5E yet.
+**Next task** — Complete manual in-game PoE 2 verification using [docs/phase5c-manual-validation-checklist.md](./phase5c-manual-validation-checklist.md), then proceed to **Phase 5D (Hosted AI evaluation: Gemini & OpenAI vs local Ollama)** once API keys are provided. Keep issues #3 through #9 separate. Do not deploy to production yet.
 
 ### Phase 5A–5E roadmap
 
 | Stage | Status | Scope |
 | --- | --- | --- |
-| **5A · Recommendation quality** | **Complete** | Investigated all 42 baseline unknown checks across the 6 release scenarios (reduced 16/16 uncertain -> 0/16 uncertain with evidence-backed rules); expanded gem-level/attribute/weapon/support/secondary-effect/passive/Spirit/recovery validation; added ascendancy synergy, setup/payoff and conflict detection, pack vs lone-boss recovery evaluation, 8-dimension ranking and utility-only skill exclusion. |
-| **5B · Complete AI build guide generation** | **Complete** | Full 9-stage progression guide experience (Act 1–6, Early maps, Endgame/T15, Pinnacle prep) with interactive GGG-coordinate passive tree, point slider, weapon-set view, mapping/bossing rotations, equipment priorities, Spirit reservation bar, persistent checklists, library save/edit, selective section regeneration, print/PDF, `.build` export and XSS-safe standalone offline HTML export. |
-| **5C · In-game validation and reference builds** | **In progress** | Automated snapshot/compatibility/export/browser validation for Blood Mage Spark (Lv 88 T15, Gelid Staff, 2 Div + 60 Chaos), Shadow → Assassin Poison Daggers (Act 1–Endgame), and cross-class regression builds (Blood Mage dagger hybrid, Amazon Lightning Spear, Invoker quarterstaff, Titan mace, Stormweaver caster, off-meta). Prepare manual in-game checklist; never claim unexecuted in-game tests passed. |
+| **5A · Recommendation quality** | **Complete (`4383b18`)** | Investigated all 42 baseline unknown checks across the 6 release scenarios (reduced 16/16 uncertain -> 0/16 uncertain with evidence-backed rules); expanded gem-level/attribute/weapon/support/secondary-effect/passive/Spirit/recovery validation; added ascendancy synergy, setup/payoff and conflict detection, pack vs lone-boss recovery evaluation, 8-dimension ranking and utility-only skill exclusion. |
+| **5B · Complete AI build guide generation** | **Complete (`ed0f12c`)** | Full 9-stage progression guide experience (Act 1–6, Early maps, Endgame/T15, Pinnacle prep) with interactive GGG-coordinate passive tree, point slider, weapon-set view, mapping/bossing rotations, equipment priorities, Spirit reservation bar, persistent checklists, library save/edit, selective section regeneration, print/PDF, `.build` export and XSS-safe standalone offline HTML export. |
+| **5C · In-game validation and reference builds** | **Automated complete · Manual in-game pending** | Automated snapshot, compatibility, passive-connectivity, `.build` round-trip, offline HTML, and desktop/mobile browser validation completed across 8 builds: Blood Mage Spark (Lv 88 T15, Gelid Staff), Shadow → Assassin Poison Daggers (Act 1–Endgame), Blood Mage dagger hybrid, Amazon Lightning Spear, Invoker quarterstaff, Titan mace, Stormweaver caster, and off-meta Shadow → Infiltrator Spectral Impale. Manual in-game checks recorded as PENDING in `docs/phase5c-manual-validation-checklist.md`. |
 | **5D · Hosted AI evaluation** | Documented (future) | Gemini and OpenAI integration, quality comparison vs local Ollama, latency/token/billing measurement, rate-limit/quota/fallback verification once API keys are provided. |
 | **5E · Final release readiness** | Documented (future) | Final regression testing, deployment configuration, security/performance review, documentation, and production deployment/rollback approval. |
 
@@ -54,6 +54,32 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 12 class records, 27 named ascendancies, 5,593 passive records and 506 nodes assigned directly to named ascendancies. Abyssal Lich has no direct records under its own ID.
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
+
+### Phase 5C complete (automated) · reference builds, exports & manual in-game checklist
+
+- **Automated validation script (`bun run planner:validate-5c`, `scripts/verify-planner-phase5c.ts`, `tests/planner-phase5c.test.ts`, `e2e/planner-phase5c.spec.ts`)**:
+  - Generates and verifies 9-stage progression guides, `.build` exports, and standalone offline `.html` guides inside `data/planner/phase5c-exports/` (workspace-only, gitignored; never touches the user's PoE 2 game directory) for 8 builds:
+    1. **Reference 1 — Blood Mage Spark** (`blood-mage-spark-t15`, `Witch2`, Lv 88, `Spark`, `Gelid Staff`, 94 regular + 8 ascendancy connected passives).
+    2. **Reference 2 — Shadow → Assassin Poison Daggers** (`assassin-poison-daggers`, `Shadow1`, `Viper's Bite` with Act 1–2 bridge, `Crone Knife`, 88 regular + 8 ascendancy connected passives).
+    3. **Regression — Blood Mage Dagger Hybrid** (`blood-mage-dagger-hybrid`, `Witch2`, `Blade Vortex`, 83 + 7 passives).
+    4. **Regression — Amazon Lightning Spear** (`amazon-lightning-spear`, `Huntress1`, `Lightning Spear`, 88 + 8 passives).
+    5. **Regression — Invoker Cold Quarterstaff** (`invoker-quarterstaff`, `Monk2`, `Glacial Cascade`, 87 + 8 passives).
+    6. **Regression — Titan Mace** (`titan-mace`, `Warrior1`, `Slim Mace`, 88 + 8 passives).
+    7. **Regression — Stormweaver Caster** (`stormweaver-caster`, `Sorceress1`, `Siphoning Wand`, 89 + 8 passives).
+    8. **Off-Meta — Shadow → Infiltrator Spectral Impale** (`infiltrator-spectral-impale`, `Shadow2`, `Ethereal Knives`, `Crone Knife`, 77 + 8 passives).
+  - Every exported skill, support, weapon, and passive ID resolves against locked snapshot `b7b2841d4567977be1ab9b5fedc7345f8b6bd988f9c7aeda4b1c92401939d190`, obeys ascendancy ownership, passes `checkPaths` connectivity/budgets, obeys strict per-stage level/Spirit accessibility, and round-trips through `parseBuild(exportBuild(draft))`.
+- **Mechanics audit (`data/planner/phase5c-exports/validation-report.json`)**:
+  - **Confirmed**: Blood Mage Spark (Lv 88, rank 19, Gelid Staff) + Considered Casting + Efficiency II + Lightning Attunement + Vitality Siphon spell-hit leech; Assassin `Viper's Bite` (Lv 31, rank 9, 32 Dex / 32 Int, `Strike` mode) + `Deadly Poison I` + `Swift Affliction I`; all 8 `.build` and offline `.html` exports.
+  - **Incompatible**: `Spark` + `Ballistics` + `Vilenta's Propulsion` (both carry `gemFamily: "Projectile Speed"` in PoB 1.0.0 `Gems.lua` — verify in-game whether Lineage supports bypass family limits); `Ethereal Knives` (`Stealth` mode) + `Life Leech I` (Spectral Impales do not hit).
+  - **Unresolved / Pending manual verification**: `Shield Charge` missing `weaponTypes` in PoB (stays `unknown`); Assassin `Lethal Venom` non-Necrotic poison cap interaction with dual-wield `Viper Strike` and `Building Toxins`; live lone-boss Sanguimancy life sustain, remnant pickup cadence, actual DPS, and live PoE 2 `.build` client import.
+- **Manual in-game validation checklist**: [docs/phase5c-manual-validation-checklist.md](./phase5c-manual-validation-checklist.md) — all live PoE 2 gameplay and client-import checks are explicitly marked **PENDING**.
+- **Verification & reproduction commands**:
+  - `bun run test` — **438 / 438** unit tests across 70 files (0 failures).
+  - `bun run typecheck` and ESLint on all modified/new files — 0 errors, 0 warnings.
+  - `bun run build` — Next.js production build succeeded.
+  - `bun run planner:validate-5c`, `bun run planner:release --export`, `bun run scripts/verify-planner-compatibility.ts`, `bun run scripts/verify-planner-discovery.ts`, `bun run scripts/verify-planner-evidence.ts`, `bun run scripts/verify-planner-search.ts` — all passed.
+  - `bun run test:e2e e2e/planner-phase5c.spec.ts e2e/planner-guide.spec.ts e2e/planner-discovery.spec.ts e2e/build-ideas.spec.ts --workers=2` — **18 / 18** desktop & mobile browser tests passed (including offline `file://` HTML validation with network disabled).
+  - Local Ollama / Redis live run was skipped in this run because Ollama and Docker daemons were not running on the host (`http://127.0.0.1:11434` unreachable); all deterministic provider-fallback and quota unit tests passed.
 
 ### Phase 5B complete · complete AI build guide generation
 
