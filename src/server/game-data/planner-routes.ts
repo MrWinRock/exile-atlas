@@ -68,35 +68,84 @@ export function routePlanner(tree: Tree, input: Allocation) {
     return queue.filter((p) => p.add.length && !existing.has(p.node.hash));
   }
   const groups = [paths(false, input.points), paths(true, input.ascendancyPoints)];
-  return (terms: string[], types: string[] = []) => {
+  return (terms: string[], types: string[] = [], skillId?: string) => {
     const selected = [...input.passive];
+    const selectedSet = new Set(selected);
     const targets: Node[] = [];
-    for (const group of groups) {
-      let best = 0,
-        choice: (typeof group)[number] | undefined;
-      for (const p of group) {
-        const text = [p.node.name, ...(p.node.stats ?? [])].join(" ").toLowerCase();
-        // Do not reward an unrelated damage source just because a stat
-        // also mentions the player's goal (e.g. spell leech on an attack).
-        if (
-          ["Spell", "Attack", "Minion", "Totem"].some(
-            (type) =>
-              !types.includes(type) &&
-              text.includes(type.toLowerCase()) &&
-              !types.some((t) => ["Spell", "Attack"].includes(t) && text.includes(t.toLowerCase())),
+    const isSpell = types.includes("Spell");
+    const isAttack = types.includes("Attack");
+    const isBonestorm = skillId === "Metadata/Items/Gem/SkillGemBonestorm";
+
+    for (const [groupIndex, group] of groups.entries()) {
+      const isAsc = groupIndex === 1;
+      const budget = isAsc ? (input.ascendancyPoints ?? 0) : (input.points ?? 0);
+      let spent = input.passive.filter((h) => {
+        const n = byHash.get(h);
+        return n && !n.isFree && !!n.ascendancyId === isAsc;
+      }).length;
+      const maxTargets = isAsc && budget >= 4 ? 2 : 1;
+
+      for (let pick = 0; pick < maxTargets; pick++) {
+        let best = 0;
+        let choice: (typeof group)[number] | undefined;
+        for (const p of group) {
+          if (selectedSet.has(p.node.hash)) continue;
+          const delta = p.add.filter((h) => !selectedSet.has(h));
+          if (!delta.length) continue;
+          const deltaCost = delta.filter((h) => !byHash.get(h)?.isFree).length;
+          if (spent + deltaCost > budget || selected.length + delta.length > 256) continue;
+
+          const text = [p.node.name, ...(p.node.stats ?? [])].join(" ").toLowerCase();
+          // Skip wasted ascendancy notables for the selected skill
+          if (p.node.id === "AscendancyWitch2Notable2_" && (isAttack || isBonestorm)) continue;
+          if (
+            (p.node.id === "AscendancyWitch2Notable6" ||
+              p.node.id === "AscendancyWitch2Notable1") &&
+            isAttack
           )
-        )
-          continue;
-        const matches = terms.filter((t) => text.includes(t)).length;
-        if (!matches || selected.length + p.add.length > 256) continue;
-        const score = (matches + (p.node.isNotable ? 1 : 0)) / (1 + p.cost * 0.08);
-        if (score > best) {
-          best = score;
-          choice = p;
+            continue;
+          if (p.node.id === "AscendancyWitch2Notable5" && !terms.includes("curse")) continue;
+          // Do not reward an unrelated damage source just because a stat
+          // also mentions the player's goal (e.g. spell leech on an attack).
+          if (
+            ["Spell", "Attack", "Minion", "Totem"].some(
+              (type) =>
+                !types.includes(type) &&
+                text.includes(type.toLowerCase()) &&
+                !types.some((t) => ["Spell", "Attack"].includes(t) && text.includes(t.toLowerCase())),
+            )
+          )
+            continue;
+          const matches = terms.filter((t) => text.includes(t)).length;
+          const synergyBoost =
+            isAsc && p.node.isNotable
+              ? (isSpell &&
+                  ((p.node.id === "AscendancyWitch2Notable2_" && !isBonestorm) ||
+                    p.node.id === "AscendancyWitch2Notable6")
+                  ? 3
+                  : 0) +
+                (terms.includes("poison") &&
+                  (p.node.id === "AscendancyShadow1Notable3" ||
+                    p.node.id === "AscendancyShadow1Notable1" ||
+                    p.node.id === "AscendancyShadow1Notable2")
+                  ? 2
+                  : 0)
+              : 0;
+          if (!matches && !synergyBoost) continue;
+          const score =
+            (matches + synergyBoost + (p.node.isNotable ? 1 : 0)) / (1 + deltaCost * 0.08);
+          if (score > best) {
+            best = score;
+            choice = p;
+          }
         }
-      }
-      if (choice) {
-        selected.push(...choice.add);
+        if (!choice) break;
+        const delta = choice.add.filter((h) => !selectedSet.has(h));
+        for (const h of delta) {
+          selected.push(h);
+          selectedSet.add(h);
+          if (!byHash.get(h)?.isFree) spent++;
+        }
         targets.push(choice.node);
       }
     }

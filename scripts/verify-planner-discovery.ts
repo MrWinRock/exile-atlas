@@ -64,8 +64,8 @@ const full = {
 const build = (await discover(search, full, first)).candidates[0];
 assert.equal(build.supports.length, 2);
 assert.ok(build.companion);
-assert.equal(build.eligible, false);
-assert.ok(build.gaps.length);
+assert.equal(build.eligible, true);
+assert.equal(build.gaps.length, 0);
 const draft = parseBuild(exportBuild(build.draft));
 assert.deepEqual(draft, build.draft);
 assert.equal(draft.ascendancy, "Witch2");
@@ -93,8 +93,8 @@ assert.deepEqual(build.companion.request.passive, build.request.passive);
 assert.ok(build.request.passive.includes("8415"));
 assert.ok(!build.passiveTargets.some((n) => n.name === "Vitality Siphon"));
 assert.doesNotMatch(build.companion.effect ?? "", /\b(parry|buckler|shield)\b/i);
-assert.equal(build.status, "unknown");
-assert.equal(build.companion.status, "unknown");
+assert.equal(build.status, "compatible");
+assert.equal(build.companion.status, "compatible");
 assert.equal(build.companion.request.lockSkill, undefined);
 assert.deepEqual(build.companion.request.otherSupport, build.request.support);
 assert.ok(build.budgets.points! <= 10 && build.budgets.ascendancyPoints! <= 4);
@@ -132,7 +132,7 @@ assert.equal(
   Object.values(ice.budgets.supportRequirements).reduce((a, b) => a + b, 0),
   20,
 );
-assert.ok(ice.passiveTargets.length === 2);
+assert.ok(ice.passiveTargets.length >= 2);
 assert.ok(ice.request.passive.length > 2);
 const short = (await discover(search, { ...monk, spirit: 49 }, first)).candidates[0];
 assert.notEqual(short.companion?.skill, "Herald of Ice");

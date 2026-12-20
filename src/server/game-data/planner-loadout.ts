@@ -1,5 +1,6 @@
 import { evaluateCompatibility, grantsPhysicalLeech, supportTypes } from "./planner-compatibility";
-import type { EffectEvidence, indexMechanics } from "./planner-search";
+import { classifyWeaponRestriction } from "./planner-mechanics";
+import type { EffectEvidence, indexMechanics, MechanicsData } from "./planner-search";
 
 type Search = ReturnType<typeof indexMechanics>;
 type Hit = ReturnType<Search>["results"][number];
@@ -20,16 +21,28 @@ export function utilityPool(
     request.spirit !== undefined && request.reserved !== undefined
       ? request.spirit - request.reserved
       : 0;
+  const mainEffect = effect(main);
+  const mainTypes = mainEffect.skillTypes ?? [];
+  const mainLower = main.name.toLowerCase();
+  const mainText = (mainEffect.description ?? "").toLowerCase();
+  const weaponData = weapon.facts as MechanicsData["weapons"][number];
+
   return skills
     .flatMap((hit) => {
       const e = effect(hit),
         types = e.skillTypes ?? [],
-        first = rank(hit);
+        first = rank(hit),
+        tier = hit.facts.tier as number | undefined;
       if (
         !first ||
+        tier === 0 ||
         hit.id === request.skill ||
         hit.name === main.name ||
         (e.weaponTypes?.length && !e.weaponTypes.includes(String(weapon.facts.type))) ||
+        (e.weaponTypes?.length &&
+          weaponData.type === "Staff" &&
+          weaponData.subType !== "Warstaff" &&
+          types.includes("Attack")) ||
         /\b(parry|shield|buckler)\b/i.test(e.description ?? "") ||
         !e.statSets.length ||
         e.fromItem ||
@@ -41,27 +54,77 @@ export function utilityPool(
       )
         return [];
       const persistent = types.includes("Persistent");
+      const hitLower = hit.name.toLowerCase();
+      const hitText = [hit.name, ...hit.tags, e.description].join(" ").toLowerCase();
+
+      // Recognize genuine setup-payoff companions beyond bare utility tags:
+      // e.g. Orb of Storms / Frost Bomb for elemental casters, Ethereal Knives / Bonestorm
+      // for Impale extraction, Viper Strike for Necrotic Poison conversion, Shroud for Stealth.
+      const isSetupForMain =
+        (mainLower === "blade vortex" &&
+          (hitLower === "ethereal knives" || hitLower === "bonestorm")) ||
+        ((mainLower === "viper's bite" || mainLower === "viper\u2019s bite" || mainLower === "cobra lash") &&
+          (hitLower === "viper strike" || hitLower === "shroud" || hitLower === "ethereal knives")) ||
+        (mainLower === "viper strike" &&
+          (hitLower === "shroud" || hitLower === "whispers of the damned" || hitLower === "despair")) ||
+        (mainTypes.includes("Spell") &&
+          types.includes("Orb") &&
+          ((types.includes("Lightning") && mainTypes.includes("Lightning")) ||
+            (types.includes("Cold") && mainTypes.includes("Cold")) ||
+            (types.includes("Fire") && mainTypes.includes("Fire")) ||
+            (/exposure/i.test(hitText) &&
+              (mainTypes.includes("Lightning") ||
+                mainTypes.includes("Cold") ||
+                mainTypes.includes("Fire")))));
+
       if (persistent) {
         if (
           !types.includes("Buff") ||
+          types.includes("TriggersOtherSkill") ||
           !first.spiritReservationFlat ||
           first.spiritReservationFlat > free
         )
           return [];
       } else if (
-        types.includes("HasReservation") ||
-        !["Movement", "Warcry", "Mark", "AppliesCurse", "Guard"].some((t) => types.includes(t))
+        !isSetupForMain &&
+        (types.includes("HasReservation") ||
+          !["Movement", "Warcry", "Mark", "AppliesCurse", "Guard", "GrantsStealth"].some((t) =>
+            types.includes(t),
+          ))
       )
         return [];
-      const text = [hit.name, ...hit.tags, e.description].join(" ").toLowerCase();
+
       // Avoid selecting a buff whose payoff requires an unprovided second damage source.
       if (
         persistent &&
-        ((text.includes("casting a spell") && !main.tags.includes("spell")) ||
-          (text.includes("bleeding") && !terms.some((t) => t.startsWith("bleed"))) ||
-          (text.includes("melee hits") && !main.tags.includes("melee")))
+        ((hitText.includes("casting a spell") && !main.tags.includes("spell")) ||
+          (hitText.includes("bleeding") && !terms.some((t) => t.startsWith("bleed"))) ||
+          (hitText.includes("melee hits") && !main.tags.includes("melee")) ||
+          (types.includes("Herald") && !mainTypes.includes("Attack")) ||
+          (hitLower === "herald of plague" &&
+            !mainTypes.includes("Chaos") &&
+            !/poison/i.test(mainText) &&
+            !terms.includes("poison")) ||
+          (hitLower === "herald of ash" &&
+            !mainTypes.includes("Fire") &&
+            !mainTypes.includes("Physical")))
       )
         return [];
+
+      // Avoid matching a curse/warcry/mark of a mismatched damage element when main is elemental/chaos
+      if (types.includes("AppliesCurse") || types.includes("Warcry")) {
+        if (
+          (types.includes("Chaos") && !mainTypes.includes("Chaos") && !/poison/i.test(mainText)) ||
+          (types.includes("Fire") &&
+            !types.includes("Lightning") &&
+            !mainTypes.includes("Fire") &&
+            !mainTypes.includes("Slam") &&
+            !mainTypes.includes("Physical")) ||
+          (types.includes("Cold") && !types.includes("Lightning") && !mainTypes.includes("Cold"))
+        )
+          return [];
+      }
+
       const overlap = hit.tags.filter(
         (t) =>
           main.tags.includes(t) &&
@@ -74,9 +137,29 @@ export function utilityPool(
             "intelligence",
           ].includes(t),
       );
-      const relevance = terms.filter((w) => text.includes(w)).length + overlap.length;
-      if (!relevance) return [];
-      return [{ hit, score: relevance + Number(persistent) + Number(!!e.weaponTypes?.length) * 2 }];
+      const relevance = terms.filter((w) => hitText.includes(w)).length + overlap.length;
+      if (!relevance && !isSetupForMain) return [];
+      const wepVerdict = classifyWeaponRestriction(e, weaponData);
+      if (wepVerdict.pass === false) return [];
+      const verifiedBonus = wepVerdict.pass === true ? 3 : 0;
+      const setupBonus = isSetupForMain ? 6 : 0;
+      const synergyBonus =
+        (types.includes("AppliesCurse") ? 3 : 0) +
+        (types.includes("Warcry") && mainTypes.includes("Melee") ? 3 : 0) +
+        (types.includes("Herald") ? 4 : 0) +
+        (types.includes("Mark") && mainTypes.includes("Attack") ? 2 : 0);
+      return [
+        {
+          hit,
+          score:
+            relevance +
+            setupBonus +
+            synergyBonus +
+            verifiedBonus +
+            Number(persistent) +
+            Number(!!e.weaponTypes?.length) * 2,
+        },
+      ];
     })
     .sort((a, b) => b.score - a.score)
     .map((row) => row.hit);
@@ -93,7 +176,7 @@ function extend(search: Search, initial: Checked, supports: Hit[]) {
   let attempts = 0;
   for (const hit of supports) {
     const req = current.request;
-    if (ids.size >= Math.min(3, req.sockets ?? 1) || attempts >= 8) break;
+    if (ids.size >= Math.min(3, req.sockets ?? 1) || attempts >= 12) break;
     if (ids.has(hit.id) || !hit.facts.family || families.has(hit.facts.family)) continue;
     const trial = evaluateCompatibility(search, {
       ...req,
@@ -106,6 +189,10 @@ function extend(search: Search, initial: Checked, supports: Hit[]) {
       (current.status === "compatible" && trial.status === "unknown")
     )
       continue;
+    // Skip supports that introduce a direct mechanical conflict (e.g., Brutality on elemental)
+    const currentConflicts = current.synergies.filter((s) => s.kind === "conflict").length;
+    const trialConflicts = trial.synergies.filter((s) => s.kind === "conflict").length;
+    if (trialConflicts > currentConflicts) continue;
     ids.add(hit.id);
     families.add(hit.facts.family);
     current = trial;

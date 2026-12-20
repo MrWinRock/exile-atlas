@@ -4,11 +4,21 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 
 ## Shared progress · issue #2 · codex/ai-build-planner
 
-**Phase 5 in progress.** Open **Builds → Discover builds** to compare up to three snapshot-backed choices and save a new draft. AI selection is optional. For the earlier examples open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing remains pending. No in-game validation yet.
+**Phase 5 in progress (5A–5C active; 5D–5E planned).** Open **Builds → Discover builds** to compare up to three snapshot-backed choices and save a new draft. AI selection is optional. For the earlier examples open **Builds → Explore builds**. The temporary preview covers 71 nodes across Blood Mage, Amazon, Deadeye and Pathfinder, plus six skill examples. It runs from a pinned snapshot, compares revisions when the tree service is available and leaves saved drafts alone. Choose Bow or Spear to compare the three lightning projectile builds. Dagger and Wand retain the Blood Mage recipes. Review requests locally or opt into server-side interpretation. Hosted provider testing and in-game manual validation remain pending.
 
-**Next task** — Finish Phase 5 when in-game observations and hosted AI access are available. Keep test guides in the workspace. No release approval yet.
+**Next task** — Execute Phase 5A (recommendation quality and mechanics validation), Phase 5B (complete AI build guide generation and offline HTML / `.build` export), and Phase 5C (automated validation and reference builds with manual in-game checklist). Keep issues #3 through #9 separate. Do not implement 5D or 5E yet.
 
-**Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the original proposal.
+### Phase 5A–5E roadmap
+
+| Stage | Status | Scope |
+| --- | --- | --- |
+| **5A · Recommendation quality** | **Complete** | Investigated all 42 baseline unknown checks across the 6 release scenarios (reduced 16/16 uncertain -> 0/16 uncertain with evidence-backed rules); expanded gem-level/attribute/weapon/support/secondary-effect/passive/Spirit/recovery validation; added ascendancy synergy, setup/payoff and conflict detection, pack vs lone-boss recovery evaluation, 8-dimension ranking and utility-only skill exclusion. |
+| **5B · Complete AI build guide generation** | **In progress** | Full progression guide experience (Act 1–6, Early maps, Endgame/T15, Pinnacle prep) with interactive coordinate-based passive tree, point slider, mapping/bossing rotations, equipment priorities, Spirit plan, persistent checklists, library save/edit, selective regeneration, print/PDF, `.build` export and self-contained offline HTML export. |
+| **5C · In-game validation and reference builds** | Pending | Automated snapshot/compatibility/export/browser validation for Blood Mage Spark (Lv 88 T15, Gelid Staff, 2 Div + 60 Chaos), Shadow → Assassin Poison Daggers (Act 1–Endgame), and cross-class regression builds (Blood Mage dagger hybrid, Amazon Lightning Spear, Invoker quarterstaff, Titan mace, Stormweaver caster, off-meta). Prepare manual in-game checklist; never claim unexecuted in-game tests passed. |
+| **5D · Hosted AI evaluation** | Documented (future) | Gemini and OpenAI integration, quality comparison vs local Ollama, latency/token/billing measurement, rate-limit/quota/fallback verification once API keys are provided. |
+| **5E · Final release readiness** | Documented (future) | Final regression testing, deployment configuration, security/performance review, documentation, and production deployment/rollback approval. |
+
+**Handoff for Codex, Antigravity and Claude** — Update this section and the checklist with the current scope, evidence, limitations and next task when switching tools. The local branch and this document track implementation. GitHub #2 holds the roadmap and phase comments.
 
 - Data and rules live in [the pinned subset](../src/lib/blood-mage.json) and [the reader logic](../src/lib/blood-mage.ts). Game data © Grinding Gear Games. Preserve both the source commit and Git tree revision when refreshing. Recheck the skill explanations before updating.
 - The [reader](../src/components/blood-mage-reader.tsx) uses the shared passive planner. Free connectors remain allocated but cost zero. Revision mismatches keep the historical preview visible.
@@ -44,6 +54,23 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 12 class records, 27 named ascendancies, 5,593 passive records and 506 nodes assigned directly to named ascendancies. Abyssal Lich has no direct records under its own ID.
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
+
+### Phase 5A complete · recommendation quality and mechanics validation
+
+- **Before vs after release validation (`bun run planner:release --export`)**:
+  - **Before (`73d213f`)**: 16/16 candidates uncertain across 6 scenarios (42 unknown checks: 26 `skillAttributes`, 14 `weaponType`, 2 `weaponLevel`). Titan recommended `Leap Slam` (movement), Invoker recommended `Wave of Frost` (escape), Amazon Spear recommended `Spark` and `Arc`.
+  - **After (Phase 5A)**: **0/16 candidates uncertain (0 unknown checks)** across all 6 release scenarios plus Shadow → Assassin Poison Daggers (19/19 eligible across 7 scenarios).
+- **Evidence-backed validation (`src/server/game-data/planner-mechanics.ts`, `planner-compatibility.ts`, `planner-search.ts`)**:
+  - **Weapon minimum level**: explicit `req = { ... }` tables in PoB's auto-generated base files (e.g., `Gelid Staff`, `Wrapped Quarterstaff`) resolve omitted `level` to starter level 1; bases with missing `req` remain `unknown`.
+  - **Weapon restrictions**: distinguishes truly weapon-unrestricted PoE 2 skills (`Spell`, `Warcry`, `AppliesCurse`, `Mark`, `Offering`, `Guard`, non-attack `Persistent`+`Buff`, `Minion`) from attacks/triggers with missing restriction data (`Shield Charge`, `Cast on Critical` without target), which stay `unknown`.
+  - **Gem attributes**: covers all 316 standard pure (`100`) and dual-split (`50/50`) Tier >= 1 gems on the verified PoE 2 1.0.0 20-rank level curve (`[1..90]`), cross-checked against PoB `CalcTools.lua` whenever `>= 8`. Tier-0 / zero-weight internal gems (`Batwing Brume`), asymmetric weights (`25/0/75`), non-standard curves, and any PoB disagreement remain `unknown`.
+  - **Secondary effects**: gems with unresolved `additionalEffects` emit explicit `unknown` (`secondaryEffect`) checks.
+  - **Synergy, conflicts, combos and recovery**: evaluates ascendancy notables (`Sunder the Flesh`, `Vitality Siphon`, `Crimson Power`, `Whispers of the Flesh`, `Lethal Venom`, `Reaper's Touch`, `Soul Collector`, plus dynamic stat matching), setup-payoff loops (Impale apply→extract, Poison→Necrotic Poison, Stealth→Ambush, Curse/Orb/Exposure/Warcry), support conflicts (`Fire/Cold/Lightning Attunement` mismatches, `Brutality` on elemental/chaos, wasted inhibitors), modified Mana/Life cost per cast including Sanguimancy doubling, and separate **pack** vs **lone-boss** recovery profiles.
+- **Discovery and 8-dimension ranking (`planner-discovery.ts`, `planner-loadout.ts`, `planner-routes.ts`, `planner-ranking.ts`)**:
+  - Excludes utility-only and Tier-0 skills from primary damage slots unless explicitly requested/locked.
+  - Enforces martial weapon coherence while allowing stronger unlocked alternatives to override soft weapon preferences (retaining a viable preferred-weapon slot when available).
+  - Ranks candidates deterministically across 8 bounded dimensions (`mapping`, `bossing`, `survivability`, `sustainability`, `equipmentDependency`, `complexity`, `progression`, `confidence`) with optional player preferences (`priority`, `defense`, `complexity`, `budget`, `damageType`, `playstyle`).
+- **Verification**: 434/434 unit tests (`bun run test`, including 8 new tests in `tests/planner-quality.test.ts`), `bun run typecheck`, changed-file ESLint, and all five snapshot verifiers (`verify-planner-compatibility.ts`, `verify-planner-discovery.ts`, `verify-planner-evidence.ts`, `verify-planner-search.ts`, `planner:release --export`). No production deployment or in-game gameplay verification yet.
 
 ### Phase 5 · release validation in progress
 

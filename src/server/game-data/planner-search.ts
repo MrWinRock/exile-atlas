@@ -255,6 +255,10 @@ export function indexMechanics(data: MechanicsData, lock = reviewed) {
         facts: {
           primary: primary.id,
           role: primary.support ? "support" : "skill",
+          tier: gem.Tier,
+          naturalMaxLevel: gem.naturalMaxLevel,
+          reqWeights: { str: gem.reqStr, dex: gem.reqDex, int: gem.reqInt },
+          unresolved: gem.unresolved,
           additionalEffects: gem.additionalEffects,
           additionalStatSets: gem.additionalStatSets,
           family: gem.gemFamily,

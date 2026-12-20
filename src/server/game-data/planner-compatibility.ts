@@ -16,7 +16,16 @@ import {
   checkLinks,
   checkReservation,
 } from "./planner-budgets";
-import { castOnCritical } from "../../lib/spirit-check";
+import {
+  analyzeResourcesAndRecovery,
+  analyzeSynergiesAndConflicts,
+  classifyWeaponRestriction,
+  evaluateResourceCost,
+  resolveGemAttributes,
+  resolveWeaponLevel,
+  type GemRankFact,
+  type ReqWeights,
+} from "./planner-mechanics";
 import { z } from "zod";
 import { buildEvidence, evidenceQuery } from "./planner-evidence";
 import type { MechanicsData, EffectEvidence } from "./planner-search";
@@ -42,7 +51,10 @@ type Effect = EffectEvidence;
 type Gem = {
   effects: Effect[];
   family?: string;
-  ranks: (MechanicsData["gems"][number]["ranks"][number] & Reservation)[];
+  tier?: number;
+  reqWeights?: ReqWeights;
+  unresolved?: string[];
+  ranks: (GemRankFact & Reservation)[];
 };
 type Weapon = MechanicsData["weapons"][number];
 type Status = "compatible" | "incompatible" | "unknown";
@@ -226,18 +238,28 @@ export function evaluateCompatibility(
   }
   const character = { str, dex, int };
   if (weapon) {
-    minimum("weaponLevel", weapon.req?.level);
+    minimum("weaponLevel", resolveWeaponLevel(weapon));
     checkAttributes(check, "weaponAttributes", character, weapon.req);
   }
-  // This single trigger rank was reviewed separately from the skill catalogue.
-  const reviewed =
-    active?.id === castOnCritical.id && rank?.rank === castOnCritical.rank
-      ? { str: 0, dex: 0, int: castOnCritical.int }
-      : rank?.reviewedAttributes;
+  const attrResolution = resolveGemAttributes({
+    gemId: active?.id,
+    tier: gem?.tier,
+    reqWeights: gem?.reqWeights,
+    rank,
+  });
+  const reviewed = attrResolution.source === "reviewed" ? attrResolution.required : undefined;
   if (rank) {
-    if (reviewed) checkAttributes(check, "skillAttributes", character, reviewed);
-    else
-      check("skillAttributes", null, "Gem attributes unverified. PoB estimates are advisory only.");
+    if (attrResolution.required)
+      checkAttributes(check, "skillAttributes", character, attrResolution.required);
+    else check("skillAttributes", null, attrResolution.reason);
+  }
+  if (gem?.unresolved?.length) {
+    check(
+      "secondaryEffect",
+      null,
+      "Unresolved secondary effect " + gem.unresolved.join(", "),
+      active?.id,
+    );
   }
   const path = checkPaths(search.tree, { ...request, passive, points, ascendancyPoints }, check);
   const selected = modes?.filter(
@@ -255,25 +277,8 @@ export function evaluateCompatibility(
     if (rank) minimum("skillLevel", rank.level);
     else check("rank", null, "Rank unavailable in snapshot");
     if (weapon) {
-      const allowed = primary?.weaponTypes;
-      const casterStaff = weapon.type === "Staff" && weapon.subType !== "Warstaff";
-      const valid = !allowed?.length
-        ? null
-        : !allowed.includes(weapon.type)
-          ? false
-          : casterStaff && primary?.skillTypes?.includes("Attack")
-            ? false
-            : true;
-      check(
-        "weaponType",
-        valid,
-        !allowed?.length
-          ? "Weapon restriction unavailable"
-          : casterStaff && allowed.includes("Staff") && primary?.skillTypes?.includes("Attack")
-            ? "Staff attack requires a quarterstaff"
-            : "Allowed types " + allowed.join(", "),
-        base?.id,
-      );
+      const verdict = classifyWeaponRestriction(primary, weapon);
+      check("weaponType", verdict.pass, verdict.reason, base?.id);
     }
   }
   const supports = evidence.sections.filter((s) => s.kind === "support").map(resolve);
@@ -440,6 +445,46 @@ export function evaluateCompatibility(
       );
     }
   }
+  const resourceCost = evaluateResourceCost({
+    rank,
+    supportRanks: linkRanks,
+    castTime: skill?.castTime,
+    hasSanguimancy: connected.some((n) => n.id === "AscendancyWitch2Notable3"),
+  });
+  const ascendancyId = branch.total === 1 ? branch.candidates[0].id : undefined;
+  const ascendancyNodes = ascendancyId
+    ? search.tree.nodes.filter((n) => n.ascendancyId === ascendancyId)
+    : [];
+  const supportEntries = supports
+    .map((s, i) => (s ? { id: s.id, name: s.name, effect: rules[i] } : undefined))
+    .filter((s): s is NonNullable<typeof s> => !!s);
+  const synergies = active
+    ? analyzeSynergiesAndConflicts({
+        mainName: active.name,
+        mainId: active.id,
+        mainEffect: skill,
+        mainTypes: types,
+        weaponName: base?.name,
+        weaponFamily: family,
+        supports: supportEntries,
+        connectedNodes: connected,
+        ascendancyNodes,
+      })
+    : [];
+  const leechCheck = checks.find((c) => c.rule === "leech");
+  const recovery = active
+    ? analyzeResourcesAndRecovery({
+        mainName: active.name,
+        mainTypes: types,
+        connectedNodes: connected,
+        supports: supportEntries,
+        resourceCost,
+        leechStatus: leechCheck
+          ? { status: leechCheck.status, reason: leechCheck.reason }
+          : undefined,
+        spiritRemaining,
+      })
+    : undefined;
   const status: Status = checks.some((c) => c.status === "incompatible")
     ? "incompatible"
     : checks.some((c) => c.status === "unknown")
@@ -449,7 +494,7 @@ export function evaluateCompatibility(
     patch: evidence.patch,
     snapshotSha256: evidence.snapshotSha256,
     scope:
-      "Selected effect, locks, weapon, mode, level, attributes, supplied build supports, trigger target types, sockets, Spirit, requested paths and potential leech sources",
+      "Selected effect, locks, weapon, mode, level, attributes, supplied build supports, trigger target types, sockets, Spirit, requested paths, synergy/conflicts and recovery sources",
     request: parsed,
     spiritRemaining,
     paidInstances,
@@ -463,11 +508,19 @@ export function evaluateCompatibility(
     path,
     netLifePerSecond,
     lifeCostWarning,
+    resourceCost,
+    synergies,
+    recovery,
     addedTypes: [...types].filter((t) => !skill?.skillTypes?.includes(t)),
     weaponId: base?.id,
     skillId: active?.id,
     modes,
-    rank: rank && { ...rank, reviewedAttributes: reviewed },
+    rank: rank && {
+      ...rank,
+      reviewedAttributes: reviewed ?? null,
+      verifiedAttributes: attrResolution.required,
+      attributeSource: attrResolution.source,
+    },
     attributes:
       reviewed && rank?.pobAttributes
         ? (["str", "dex", "int"] as const).every(
@@ -475,7 +528,9 @@ export function evaluateCompatibility(
           )
           ? "agree"
           : "differ"
-        : "unverified",
+        : attrResolution.source === "standard-curve"
+          ? "standard-curve"
+          : "unverified",
     weaponRequirements: weapon?.req,
     status,
     checks,

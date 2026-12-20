@@ -26,7 +26,8 @@ const result = (input: Parameters<typeof run>[0], rule: string) => {
 };
 assert.equal(result(monk, "weaponType"), "compatible");
 assert.equal(result(monk, "support"), "compatible");
-assert.equal(result(monk, "weaponLevel"), "unknown");
+// Wrapped Quarterstaff declares an explicit `req = {}` in PoB's staff.lua (starter level 1 base).
+assert.equal(result(monk, "weaponLevel"), "compatible");
 assert.equal(run({ ...monk, weapon: "Ashen Staff" }).status, "incompatible");
 assert.equal(run({ ...monk, mode: "Stealth" }).status, "incompatible");
 assert.equal(run({ ...monk, mode: undefined }).status, "unknown");
@@ -96,7 +97,25 @@ assert.equal(result({ ...trigger, reserved: 21 }, "spirit"), "incompatible");
 assert.equal(result({ ...trigger, reserved: undefined }, "spirit"), "unknown");
 assert.equal(result({ ...trigger, support: mage.support }, "spirit"), "unknown");
 assert.equal(run({ ...trigger, skill: "Herald of Ash", rank: 4 }).spiritRemaining, 70);
-assert.equal(result({ ...trigger, skill: "Herald of Ash", rank: 4 }, "skillAttributes"), "unknown");
+// Herald of Ash rank 4 (tier 4, 100% Str, level 10 = 21 Str) matches PoE 2 1.0.0 standard curve + PoB.
+assert.equal(
+  result({ ...trigger, skill: "Herald of Ash", rank: 4, str: 21 }, "skillAttributes"),
+  "compatible",
+);
+assert.equal(
+  result({ ...trigger, skill: "Herald of Ash", rank: 4, str: 20 }, "skillAttributes"),
+  "incompatible",
+);
+// Tier-0 / zero-weight internal gems remain unverified (never guessed compatible).
+assert.equal(
+  result({ ...mage, skill: "Batwing Brume", mode: "Base", rank: 1, support: [] }, "skillAttributes"),
+  "unknown",
+);
+// Attack skills without weaponTypes (e.g. Shield Charge) keep weaponType unknown (missing restriction data).
+assert.equal(
+  result({ ...warrior, skill: "Shield Charge", mode: "Charge", support: [] }, "weaponType"),
+  "unknown",
+);
 const caster = {
   ...monk,
   class: "Sorceress",
@@ -107,7 +126,8 @@ const caster = {
   support: ["Rapid Casting I"],
 };
 assert.equal(result(caster, "support"), "compatible");
-assert.equal(result(caster, "weaponType"), "unknown");
+// Spark is an unrestricted Spell in PoE 2 (distinguished from missing attack restrictions).
+assert.equal(result(caster, "weaponType"), "compatible");
 assert.equal(result({ ...caster, skill: "Spark" }, "skill"), "unknown");
 assert.equal(result({ ...caster, support: monk.support }, "support"), "incompatible");
 const linked = { ...trigger, sockets: 2, support: ["Clarity I", "Vitality I"], spirit: 150 };

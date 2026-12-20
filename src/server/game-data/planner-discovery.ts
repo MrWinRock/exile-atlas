@@ -14,6 +14,7 @@ import {
   grantsPhysicalLeech,
   supportTypes,
 } from "./planner-compatibility";
+import { isUtilityOnlySkill, type PlayerPreferences } from "./planner-mechanics";
 import type { indexMechanics, EffectEvidence, MechanicsData } from "./planner-search";
 
 type Search = ReturnType<typeof indexMechanics>;
@@ -35,6 +36,12 @@ export const discoveryQuery = compatibilityQuery
     weapon: term.optional(),
     skill: term.optional(),
     ascendancy: term,
+    priority: z.enum(["balanced", "mapping", "bossing"]).optional(),
+    defense: z.enum(["balanced", "life", "es", "evasion", "armour", "hybrid"]).optional(),
+    complexity: z.enum(["simple", "moderate", "complex"]).optional(),
+    budget: z.enum(["starter", "mid", "endgame"]).optional(),
+    damageType: term.optional(),
+    playstyle: term.optional(),
   });
 type Request = z.output<typeof discoveryQuery>;
 const primary = (hit: Hit) => (hit.facts.effects as EffectEvidence[])[0];
@@ -59,7 +66,21 @@ function weaponMatches(hit: Hit, term?: string) {
 }
 
 export function discoveryPool(search: Search, input: Request) {
-  const { goal, weapon, skill, utilitySockets, ...controls } = input;
+  const {
+    goal,
+    weapon,
+    skill,
+    utilitySockets,
+    priority,
+    defense,
+    complexity,
+    budget,
+    damageType,
+    playstyle,
+    ...controls
+  } = input;
+  const preferences: PlayerPreferences = { priority, defense, complexity, budget };
+  const goalCombined = [goal, damageType, playstyle].filter(Boolean).join(" ");
   const tree = { class: input.class, ascendancy: input.ascendancy };
   const branch = search({ ...tree, kind: "ascendancy" });
   if (branch.total !== 1) throw new ApiError("Choose a known class and ascendancy");
@@ -88,12 +109,16 @@ export function discoveryPool(search: Search, input: Request) {
     name: n.name,
     stat: String((n.facts.stats as string[] | undefined)?.[0] ?? "").slice(0, 120),
   }));
-  const words = goal.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  const words = goalCombined.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  const wantsSpell = /\b(spell|caster|hybrid|magic|wand|staff)\b/i.test(goalCombined);
   const scores = new Map<string, number>();
   function score(hit: Hit) {
     const cached = scores.get(hit.id);
     if (cached !== undefined) return cached;
-    const text = [hit.name, ...hit.tags].join(" ").toLowerCase();
+    const e = primary(hit);
+    const text = [hit.name, ...hit.tags, ...(e.skillTypes ?? []), e.description ?? ""]
+      .join(" ")
+      .toLowerCase();
     const value = words.filter((w) => text.includes(w)).length;
     scores.set(hit.id, value);
     return value;
@@ -120,35 +145,105 @@ export function discoveryPool(search: Search, input: Request) {
   }
   const planRoute = routePlanner(search.tree, input);
   const catalogue = records(search, "skill");
+  const goalLower = goalCombined.toLowerCase();
+  const isExplicitlyRequested = (g: Hit) =>
+    matches(g, input.lockSkill) ||
+    matches(g, skill) ||
+    goalLower.includes(g.name.toLowerCase());
+  const lockedWeaponIsCaster =
+    !!input.lockWeapon && /\b(wand|staff|sceptre)\b/i.test(input.lockWeapon) && !/quarterstaff/i.test(input.lockWeapon);
+  const lockedWeaponIsMartial = !!input.lockWeapon && !lockedWeaponIsCaster;
+
   const skills = catalogue
     .filter((g) => {
       const e = primary(g);
+      const explicit = isExplicitlyRequested(g);
       return (
         (!input.lockSkill || matches(g, input.lockSkill)) &&
         e.statSets.length &&
-        // Leave non-hitting curses to the utility slot unless the player requests one.
+        !isUtilityOnlySkill(e, g.facts.tier as number | undefined, explicit) &&
         (!e.skillTypes?.includes("AppliesCurse") ||
           e.skillTypes.includes("Hit") ||
-          matches(g, input.lockSkill) ||
-          matches(g, skill) ||
-          /\bcurses?\b/i.test(goal)) &&
+          explicit ||
+          /\bcurses?\b/i.test(goalCombined)) &&
         !e.fromItem &&
         !e.fromTree &&
-        !e.skillTypes?.some((t) =>
-          ["Triggered", "InbuiltTrigger", "Meta", "Persistent", "HasReservation"].includes(t),
-        ) &&
         (e.skillTypes?.includes("Attack") || e.skillTypes?.includes("Spell"))
       );
     })
-    .sort(
-      (a, b) =>
+    .sort((a, b) => {
+      const ea = primary(a);
+      const eb = primary(b);
+      const aDirect = lockedWeaponIsMartial ? Number(!!ea.weaponTypes?.length) : 0;
+      const bDirect = lockedWeaponIsMartial ? Number(!!eb.weaponTypes?.length) : 0;
+      return (
         Number(matches(b, skill)) - Number(matches(a, skill)) ||
+        bDirect - aDirect ||
         score(b) - score(a) ||
-        Number(hasReview(b)) - Number(hasReview(a)),
-    );
+        Number(hasReview(b)) - Number(hasReview(a))
+      );
+    });
   const supports = records(search, "support")
     .filter((g) => !primary(g).isTrigger && !primary(g).isLineage && g.facts.attribute)
     .sort((a, b) => score(b) - score(a));
+
+  function rankSupportsForSkill(gem: Hit, effect: EffectEvidence, eligible: Hit[]) {
+    const types = new Set(effect.skillTypes ?? []);
+    const gemText = [gem.name, ...gem.tags, effect.description ?? ""].join(" ").toLowerCase();
+    const wantsPoison = /poison/i.test(goalLower) || /poison/i.test(gemText);
+    const wantsBleed = /bleed/i.test(goalLower) || /bleed/i.test(gemText);
+    const wantsCrit = /\bcrit/i.test(goalLower);
+    const wantsLeech = /\bleech\b/i.test(goalLower) || controls.leech === "physical";
+    const isSpell = types.has("Spell");
+    const isAttack = types.has("Attack");
+    const isLightning = types.has("Lightning");
+    const isCold = types.has("Cold");
+    const isFire = types.has("Fire");
+    const isChaos = types.has("Chaos");
+    const isPhysicalOnly = types.has("Physical") && !isLightning && !isCold && !isFire && !isChaos;
+    return [...eligible].sort((a, b) => {
+      const scoreOne = (s: Hit) => {
+        const se = primary(s);
+        const nameLower = s.name.toLowerCase();
+        const descLower = (se.description ?? "").toLowerCase();
+        const sText = [s.name, ...s.tags, se.description ?? ""].join(" ").toLowerCase();
+        let pts = score(s) * 2;
+        if (wantsPoison && /poison|chaos|ailment|duration|affliction/i.test(sText)) pts += 6;
+        if (wantsCrit && /supercritical|inevitable critical|pinpoint critical|crit/i.test(nameLower)) pts += 6;
+        if (wantsLeech && grantsPhysicalLeech(se) && isAttack && types.has("Physical")) pts += 9;
+        if (wantsLeech && nameLower === "mana leech" && isAttack && types.has("Physical")) pts += 4;
+        if (isSpell && /considered casting|rapid casting|arcane tempo|efficiency|mastery|prolonged duration|controlled destruction|spell echo/i.test(nameLower))
+          pts += 6;
+        if (types.has("Projectile") && /ballistics|pierce|fork|nova projectiles|acceleration/i.test(nameLower))
+          pts += 5;
+        if (isLightning && /lightning attunement|lightning mastery|lightning penetration|innervate|conduction|electrocute|volt/i.test(nameLower))
+          pts += 5;
+        if (isCold && /cold attunement|cold mastery|cold penetration|biting frost|glaciation|ice bite|hypothermia/i.test(nameLower))
+          pts += 5;
+        if (isFire && /fire attunement|fire mastery|fire penetration|immolate|ignition/i.test(nameLower))
+          pts += 5;
+        if (types.has("Slam") && /fist of war|heavy swing|jagged ground|aftershock|brutality|heft|upheaval/i.test(nameLower))
+          pts += 5;
+        if (types.has("Melee") && /rapid attacks|close combat|heft|heavy swing|execute|rage/i.test(nameLower))
+          pts += 4;
+        if (isPhysicalOnly && /brutality|heft|impale|lacerate|heavy swing/i.test(nameLower))
+          pts += 5;
+        // Strongly penalize mismatched elements, inhibitors, and unfulfilled ailment triggers
+        if (/fire attunement/i.test(nameLower) && !isFire) pts -= 15;
+        if (/cold attunement/i.test(nameLower) && !isCold) pts -= 15;
+        if (/lightning attunement/i.test(nameLower) && !isLightning) pts -= 15;
+        if (/inhibitor/i.test(nameLower)) pts -= 14;
+        if (/brutality/i.test(nameLower) && (isLightning || isCold || isFire || isChaos)) pts -= 15;
+        if (/bleed|bleeding|haemocrystal/i.test(sText) && !wantsBleed) pts -= 10;
+        if (/ignite|burning|blazing/i.test(nameLower) && !isFire) pts -= 10;
+        if (/poison/i.test(nameLower) && !wantsPoison && !isChaos) pts -= 8;
+        if (/on kill|thrill of the kill|recently killed/i.test(sText)) pts -= 5;
+        if (/consume\w*\s+(bleed|ignite|freeze|shock|poison|charge)/i.test(descLower)) pts -= 6;
+        return pts;
+      };
+      return scoreOne(b) - scoreOne(a);
+    });
+  }
   type Link = {
     support: Hit;
     label: unknown;
@@ -170,21 +265,34 @@ export function discoveryPool(search: Search, input: Request) {
       if (options.length >= cap || attempts >= 48) break;
       if (seen.has(gem.name)) continue;
       const effect = primary(gem);
+      // When a martial weapon is locked (e.g. Spear, Quarterstaff, Mace), avoid polluting
+      // the top candidates with generic Spells once we already have weapon-native attacks
+      // unless the user explicitly asked for spells or locked a spell.
+      if (
+        lockedWeaponIsMartial &&
+        !effect.weaponTypes?.length &&
+        !wantsSpell &&
+        !input.lockSkill &&
+        options.length >= 3
+      )
+        continue;
       const base = weapons.find((w) => {
         if (weapon && !input.lockWeapon && weaponMatches(w, weapon) !== preferred) return false;
         const data = w.facts as Weapon;
+        const fam = family(w);
 
         if (effect.weaponTypes?.length)
           return (
             effect.weaponTypes.includes(data.type) &&
-            !(effect.skillTypes?.includes("Attack") && family(w) === "Staff")
+            !(effect.skillTypes?.includes("Attack") && fam === "Staff")
           );
-        return (
-          effect.skillTypes?.includes("Spell") &&
-          (!!input.lockWeapon ||
-            weaponMatches(w, weapon) ||
-            ["Wand", "Staff", "Sceptre"].includes(family(w)))
-        );
+        // Unrestricted spells should prefer caster weapons (Wand/Staff/Sceptre) unless the
+        // player explicitly locked a martial weapon or explicitly requested that spell with the weapon.
+        if (effect.skillTypes?.includes("Spell")) {
+          if (input.lockWeapon) return true;
+          return ["Wand", "Staff", "Sceptre"].includes(fam);
+        }
+        return false;
       });
       if (!base) continue;
       attempts++;
@@ -208,16 +316,26 @@ export function discoveryPool(search: Search, input: Request) {
             "hand",
           ].includes(w),
       );
-      const route = planRoute(terms, effect.skillTypes ?? []);
+      const route = planRoute(terms, effect.skillTypes ?? [], gem.id);
       const request = { ...controls, passive: route.passive, weapon: base.id, skill: gem.id };
       let utilities: Hit[] | undefined;
-      const extras = supports.filter((s) =>
-        supportTypes(primary(s), effect.skillTypes ?? [], effect.minionSkillTypes ?? []),
+      const extras = rankSupportsForSkill(
+        gem,
+        effect,
+        supports.filter((s) =>
+          supportTypes(primary(s), effect.skillTypes ?? [], effect.minionSkillTypes ?? []),
+        ),
       );
       const links: Link[] = [];
-      for (const support of extras.slice(0, 10)) {
+      for (const support of extras.slice(0, 20)) {
         const leech =
-          controls.leech ?? (grantsPhysicalLeech(primary(support)) ? "physical" : undefined);
+          controls.leech ??
+          (grantsPhysicalLeech(primary(support))
+            ? "physical"
+            : effect.skillTypes?.includes("Spell") &&
+                route.passive.some((h) => search.tree.nodes.find((n) => n.hash === h)?.id === "AscendancyWitch2Notable6")
+              ? "spell"
+              : undefined);
         const checkMode = (index: number) =>
           evaluateCompatibility(search, {
             ...request,
@@ -271,6 +389,7 @@ export function discoveryPool(search: Search, input: Request) {
   }
   return {
     controls,
+    preferences,
     branchId: branch.results[0].id,
     exclusions: [...excluded],
     options,
