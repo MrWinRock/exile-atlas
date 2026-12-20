@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { loadPlannerTree } from "./planner-tree";
 import { z } from "zod";
-import { buildSchema } from "../../lib/build";
+import { isAllocatablePassive } from "../../lib/tree";
+import { linkedSpirit } from "./planner-budgets";
 import {
   buildGuideSchema,
   CAMPAIGN_REWARDS,
@@ -35,21 +35,14 @@ async function loadTreeCoordinates(patch: string): Promise<Map<string, { x: numb
   if (cached) return cached;
   const map = new Map<string, { x: number; y: number }>();
   try {
-    const filePath = resolve(process.cwd(), "data/planner", patch, "raw/tree.json");
-    const raw = JSON.parse(await readFile(filePath, "utf8")) as {
-      nodes?: Record<string, { x?: number; y?: number }>;
-    };
-    if (raw.nodes) {
-      for (const [hash, node] of Object.entries(raw.nodes)) {
-        if (typeof node.x === "number" && typeof node.y === "number") {
-          map.set(hash, { x: Math.round(node.x), y: Math.round(node.y) });
-        }
-      }
+    const tree = await loadPlannerTree(patch);
+    for (const node of tree.nodes) {
+      if (isAllocatablePassive(node)) map.set(node.hash, { x: Math.round(node.x), y: Math.round(node.y) });
     }
   } catch {
     // Fallback layout will be synthesized cleanly if raw tree.json is unavailable.
   }
-  coordCache.set(patch, map);
+  if (map.size) coordCache.set(patch, map);
   return map;
 }
 
@@ -106,6 +99,7 @@ function buildProgressivePassiveTree(input: {
         n.hash === rootHash ||
         (n.id &&
           n.name &&
+          (coords.size ? coords.has(n.hash) : !n.id.startsWith("mastery_")) &&
           !n.isAscendancyStart &&
           n.classStartIndex === undefined &&
           (asc ? n.ascendancyId === ascendancyId : !n.ascendancyId))
@@ -266,7 +260,7 @@ function buildProgressivePassiveTree(input: {
   );
 
   // Build coordinate nodes with stage assignment
-  const hasOfficialCoordinates = coords.size > 0;
+
   const allHashes = new Set<string>([
     ...(classStart ? [classStart.hash] : []),
     ...(ascStart ? [ascStart.hash] : []),
@@ -326,10 +320,8 @@ function buildProgressivePassiveTree(input: {
     if (!n.isFree) paidReg++;
     const stageIdx = PROGRESSION_STAGE_DEFS.findIndex((s) => paidReg <= s.regularPoints);
     const resolvedStage = stageIdx === -1 ? PROGRESSION_STAGE_DEFS.length - 1 : stageIdx;
-    // Mark late endgame specialization branch (last 4 regular nodes if >= 60 total) as weapon set 1/2 option
-    const weaponSet: "shared" | "set1" | "set2" =
-      regularHashes.length >= 40 && paidReg > regularHashes.length - 4 ? "set1" : "shared";
-    pushNode(hash, paidReg, resolvedStage, false, false, weaponSet);
+    // Discovery supplies a shared path. Never invent weapon-specific allocations.
+    pushNode(hash, paidReg, resolvedStage, false, false);
   });
 
   const ascendancyOrder: BuildGuide["passiveTree"]["ascendancyOrder"] = [];
@@ -356,7 +348,7 @@ function buildProgressivePassiveTree(input: {
   return {
     classStartHash: classStart?.hash ?? "",
     ascendancyStartHash: ascStart?.hash,
-    hasOfficialCoordinates,
+    hasOfficialCoordinates: nodes.length > 0 && nodes.every(n => coords.has(n.hash)),
     totalRegularPoints: verifiedPath?.points ?? paidReg,
     totalAscendancyPoints: verifiedPath?.ascendancyPoints ?? paidAsc,
     maxRegularBudget: 116,
@@ -368,7 +360,7 @@ function buildProgressivePassiveTree(input: {
     regularHashes,
     ascendancyHashes,
     weaponSetNotes: {
-      set1: "Weapon Set 1 allocates your primary damage path and main clear/bossing cluster.",
+      set1: "The generated path is shared across both weapon sets.",
       set2: "Weapon Set 2 can reserve optional curse, exposure, or utility duration passives when swapping to a secondary staff/wand or off-hand setup.",
     },
   };
@@ -413,7 +405,7 @@ export async function generateBuildGuide(
       (c) =>
         (!selectedSkillId || c.request.skill === selectedSkillId) &&
         (!selectedWeaponId || c.request.weapon === selectedWeaponId),
-    ) ?? report.candidates[0];
+    );
   if (!candidate) {
     throw new Error("No valid build candidate found for the selected constraints.");
   }
@@ -599,14 +591,44 @@ export async function generateBuildGuide(
     initialPassives: candidate.request.passive,
   });
 
-  // Build all 9 progression stages with strict level & Spirit accessibility guarantees
-  const stages: GuideStage[] = PROGRESSION_STAGE_DEFS.map((def, stageIndex) => {
-    const stageMainGem = findBridgeSkill(def.maxLevel);
+  const currentIndex = PROGRESSION_STAGE_DEFS.findIndex(d => (discInput.level ?? 90) <= d.maxLevel);
+  const supportHit = (id: string) => search({ kind: "gem", id }).results[0];
+  function checkedSupports(ids: string[]): GuideStage["mainSkills"][number]["supports"] {
+    return ids.map((id, index) => {
+      const hit = supportHit(id);
+      return {
+        id, name: hit.name, priority: index + 1,
+        tier: hit.facts.tier as number | undefined,
+        attribute: hit.facts.attribute as "str" | "dex" | "int" | undefined,
+        description: primaryEffect(hit).description?.slice(0, 140),
+      };
+    });
+  }
+  function reservation(rank: GemRankFact, supports: { id: string }[]) {
+    return linkedSpirit(rank, supports.map(s =>
+      (supportHit(s.id).facts.ranks as GemRankFact[])[0] ?? {}));
+  }
+
+  const stages: GuideStage[] = PROGRESSION_STAGE_DEFS.map((target, stageIndex) => {
+    const current = stageIndex === currentIndex;
+    const def = current ? {
+      ...target,
+      maxLevel: discInput.level ?? target.maxLevel,
+      spiritBudget: discInput.spirit ?? target.spiritBudget,
+      regularPoints: candidate.budgets.points ?? 0,
+      ascendancyPoints: candidate.budgets.ascendancyPoints ?? 0,
+    } : target;
+    const stageMainGem = current ? mainGem : findBridgeSkill(def.maxLevel);
     const stageMainEffect = primaryEffect(stageMainGem);
     const stageMainRanks = stageMainGem.facts.ranks as GemRankFact[];
-    const usableRank =
-      [...stageMainRanks].reverse().find((r) => (r.level ?? 99) <= def.maxLevel) ?? stageMainRanks[0];
-    const mainSupports = pickStageSupports(stageMainGem, stageIndex, STAGE_MAIN_SOCKETS[stageIndex]);
+    const usableRank = current
+      ? stageMainRanks.find(r => r.rank === candidate.rank)
+      : [...stageMainRanks].reverse().find(r => (r.level ?? 99) <= def.maxLevel);
+    if (!usableRank) throw new Error("No accessible skill rank for " + def.label);
+    const mainSupports = current
+      ? checkedSupports(candidate.request.support)
+      : pickStageSupports(stageMainGem, stageIndex, STAGE_MAIN_SOCKETS[stageIndex]);
+    const mainSpirit = reservation(usableRank, mainSupports);
     const mainAttr = resolveGemAttributes({
       gemId: stageMainGem.id,
       tier: stageMainGem.facts.tier as number | undefined,
@@ -622,8 +644,8 @@ export async function generateBuildGuide(
       gemLevel: usableRank.rank,
       requiredLevel: usableRank.level ?? 1,
       tier: (stageMainGem.facts.tier as number | undefined) ?? 1,
-      mode: String(stageMainEffect.statSets[0]?.label ?? "Base"),
-      spiritCost: 0,
+      mode: current ? String(candidate.mode ?? "Base") : String(stageMainEffect.statSets[0]?.label ?? "Base"),
+      spiritCost: mainSpirit,
       supports: mainSupports,
       acquisitionNote: isBridge
         ? `Leveling bridge using ${stageMainGem.name} (Tier ${stageMainGem.facts.tier ?? 1}, Lv ${usableRank.level ?? 1}). Switch to ${mainGem.name} once you reach character level ${mainMinLevel} and cut a Tier ${mainGem.facts.tier ?? 1} skill gem.`
@@ -634,23 +656,37 @@ export async function generateBuildGuide(
     // Select accessible utility & Spirit skills for this stage
     const utilitySkills: GuideStage["utilitySkills"] = [];
     const spiritAllocations: GuideStage["spiritPlan"]["allocations"] = [];
-    let reservedSpirit = 0;
+    const existing = current ? discInput.reserved ?? 0 : 0;
+    if (existing) spiritAllocations.push({ skill: "Already reserved", spirit: existing, note: "Existing character reservations" });
+    if (mainSpirit) spiritAllocations.push({ skill: stageMainGem.name, spirit: mainSpirit, note: "Includes linked supports" });
+    let reservedSpirit = existing + mainSpirit;
+    if (reservedSpirit > def.spiritBudget) throw new Error("Insufficient Spirit for " + def.label);
 
     const orderedUtils = [
       ...(companionGem ? [companionGem] : []),
-      ...candidateUtilities.filter((u) => u.id !== companionGem?.id),
+      ...(current ? [] : candidateUtilities.filter((u) => u.id !== companionGem?.id)),
     ];
 
     for (const u of orderedUtils) {
       if (utilitySkills.length >= (stageIndex < 2 ? 2 : 3)) break;
       const ue = primaryEffect(u);
       const uRanks = u.facts.ranks as GemRankFact[];
-      const uRank = [...uRanks].reverse().find((r) => (r.level ?? 99) <= def.maxLevel);
-      if (!uRank) continue;
-      const spiritCost = uRank.spiritReservationFlat ?? 0;
-      if (spiritCost > 0 && reservedSpirit + spiritCost > def.spiritBudget) continue;
+      const uRank = current
+        ? uRanks.find(r => r.rank === candidate.companion?.rank)
+        : [...uRanks].reverse().find(r => (r.level ?? 99) <= def.maxLevel);
+      if (!uRank) {
+        if (current) throw new Error("Missing companion rank");
+        continue;
+      }
+      const uSupports = current
+        ? checkedSupports(candidate.companion!.request.support)
+        : pickStageSupports(u, stageIndex, uRank.spiritReservationFlat ? 1 : STAGE_UTIL_SOCKETS[stageIndex]);
+      const spiritCost = reservation(uRank, uSupports);
+      if (reservedSpirit + spiritCost > def.spiritBudget) {
+        if (current) throw new Error("Insufficient Spirit for companion");
+        continue;
+      }
       const isSpirit = spiritCost > 0;
-      const uSupports = pickStageSupports(u, stageIndex, isSpirit ? 1 : STAGE_UTIL_SOCKETS[stageIndex]);
       const uAttr = resolveGemAttributes({
         gemId: u.id,
         tier: u.facts.tier as number | undefined,
@@ -682,12 +718,11 @@ export async function generateBuildGuide(
       });
     }
 
-    // Stage-accessible weapon bases (strictly <= def.maxLevel)
-    const stageWeapons = familyWeapons
-      .filter((w) => w.level <= def.maxLevel)
-      .slice(-3)
-      .map((w) => w.hit.name);
-    const topStageWeapon = familyWeapons.filter((w) => w.level <= def.maxLevel).at(-1);
+    const accessible = familyWeapons.filter(w => w.level <= def.maxLevel);
+    const selectedBase = accessible.find(w => w.hit.id === mainWeapon.id);
+    const keepBase = current || (!!selectedBase && !!(discInput.lockWeapon || selectedWeaponId));
+    const stageWeapons = keepBase ? [mainWeapon.name] : accessible.slice(-3).map(w => w.hit.name);
+    const weaponRequirements = keepBase ? mainWeaponData.req : accessible.at(-1)?.data.req;
 
     // Aggregate verified attribute requirements for this stage
     const reqs = { str: 0, dex: 0, int: 0 };
@@ -699,7 +734,7 @@ export async function generateBuildGuide(
       reqs.int = Math.max(reqs.int, a.int ?? 0);
     };
     applyAttr(mainAttr.required);
-    applyAttr(topStageWeapon?.data.req);
+    applyAttr(weaponRequirements);
     const supportCap = { str: 0, dex: 0, int: 0 };
     for (const grp of [mainSkillGroup, ...utilitySkills]) {
       for (const sup of grp.supports) {
@@ -740,9 +775,9 @@ export async function generateBuildGuide(
     const equipment: GuideStage["equipment"] = [
       {
         slot: "Weapon",
-        recommendedBases: stageWeapons.length ? stageWeapons : [mainWeapon.name],
+        recommendedBases: stageWeapons,
         priorityMods: weaponPriorityMods,
-        note:
+        note: keepBase ? "Keep " + mainWeapon.name + " and improve its modifiers." :
           stageIndex < 5
             ? `Upgrade weapon base whenever vendors or drops beat your current ${fam} DPS/levels (cap Lv ${def.maxLevel}).`
             : `Invest first in a high-tier ${fam} base before chasing luxury jewellery.`,
@@ -784,11 +819,14 @@ export async function generateBuildGuide(
       },
     ];
 
+    if (current && candidate.budgets.spiritRemaining !== undefined &&
+        def.spiritBudget - reservedSpirit !== candidate.budgets.spiritRemaining)
+      throw new Error("Guide and discovery disagree on Spirit");
     const stageAscNodes = passiveTree.ascendancyOrder
-      .filter((a) => PROGRESSION_STAGE_DEFS.findIndex((s) => s.id === a.stageId) <= stageIndex)
+      .filter(a => passiveTree.nodes.some(n => n.hash === a.hash && n.order <= def.ascendancyPoints))
       .map((a) => a.name);
     const stageNewNotables = passiveTree.nodes
-      .filter((n) => !n.ascendancy && n.isNotable && n.stageIndex === stageIndex)
+      .filter((n) => !n.ascendancy && n.isNotable && n.order <= def.regularPoints && n.stageIndex === stageIndex)
       .map((n) => n.name);
 
     const utilityNames = utilitySkills.map((u) => u.name);
@@ -857,7 +895,7 @@ export async function generateBuildGuide(
       minLevel: def.minLevel,
       maxLevel: def.maxLevel,
       headline: headlineByStage[def.id],
-      summary: isBridge
+      summary: current ? "Current loadout at level " + def.maxLevel + ". The .build exports these links and the selected passive path." : isBridge
         ? `At Lv ${def.levelRange}, ${mainGem.name} (Lv ${mainMinLevel}+) is not yet available. Level smoothly with ${mainSkillGroup.name} and ${fam} scaling, collecting permanent ${def.label} rewards.`
         : `Run ${mainSkillGroup.name} with ${utilityNames.length ? utilityNames.join(" + ") : "core utility"} at Lv ${def.levelRange}. Prioritize connected passive notables and keep gear/flasks current.`,
       passiveBudget: def.regularPoints,
@@ -892,7 +930,7 @@ export async function generateBuildGuide(
 
     // Selective section regeneration: preserve untouched sections from existingGuide if requested
     const prevStage = options?.existingGuide?.stages.find((s) => s.id === def.id);
-    if (prevStage && regenerateSection !== "all") {
+    if (prevStage && !current && regenerateSection !== "all") {
       return {
         ...prevStage,
         rotations: regenerateSection === "rotations" ? stageObj.rotations : prevStage.rotations,
@@ -957,35 +995,9 @@ export async function generateBuildGuide(
     });
   }
 
-  // Build verified PoE 2 .build draft containing the complete connected passive IDs & endgame skills
-  const endgameStage = stages[stages.length - 2]; // Endgame & T15
-  const byHash = new Map(search.tree.nodes.map((n) => [n.hash, n]));
-  const finalPassiveIds = [...passiveTree.regularHashes, ...passiveTree.ascendancyHashes]
-    .map((h) => byHash.get(h)?.id)
-    .filter((id): id is string => !!id);
-
-  const finalDraft = buildSchema.parse({
-    name: `${mainGem.name} · ${branch.name} · ${mainWeapon.name}`.slice(0, 120),
-    ascendancy: branch.id,
-    description: [
-      `${discInput.class} → ${branch.name} · ${mainGem.name} (${mainWeapon.name})`,
-      `Goal: ${discInput.goal}`,
-      ...candidate.reasons,
-      ...candidate.tradeoffs,
-      `Progression guide: Act 1 through Pinnacle prep (${passiveTree.totalRegularPoints} regular + ${passiveTree.totalAscendancyPoints} ascendancy passives).`,
-      `Snapshot ${report.patch} · ${report.snapshotSha256}`,
-      "Verify imported IDs, recovery rates and boss sustain in-game.",
-    ].join("\n\n"),
-    skills: [...endgameStage.mainSkills, ...endgameStage.utilitySkills].map((grp) => ({
-      id: grp.id,
-      support_skills: grp.supports.map((s) => s.id),
-      additional_text: `${grp.mode} · Gem level ${grp.gemLevel}`,
-    })),
-    inventory_slots: [
-      { inventory_id: "Weapon1", additional_text: `${mainWeapon.name} · ${mainWeapon.id}` },
-    ],
-    passives: finalPassiveIds,
-  });
+  // Export the same checked loadout as discovery. The full progression tree and
+  // later stage targets are suggestions for future upgrades.
+  const finalDraft = candidate.draft;
 
   const guideId =
     existingGuideId ||
@@ -1024,6 +1036,8 @@ export async function generateBuildGuide(
       ascendancyId: branch.id,
       weaponFamily: fam,
       weaponBase: mainWeapon.name,
+      weaponId: mainWeapon.id,
+      characterLevel: discInput.level,
       mainSkill: mainGem.name,
       mainSkillId: mainGem.id,
       goal: discInput.goal,

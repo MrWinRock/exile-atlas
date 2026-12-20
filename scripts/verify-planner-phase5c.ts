@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { guidePassivePlan } from "../src/lib/guide-passive-plan";
+import { normalizeTree } from "../src/lib/tree";
 import { exportBuild, parseBuild } from "../src/lib/build";
 import { renderOfflineGuideHtml } from "../src/lib/build-guide-html";
 import { evaluateCompatibility } from "../src/server/game-data/planner-compatibility";
@@ -260,6 +262,9 @@ export async function runPhase5cValidation(writeExports = true) {
   const outDir = resolve(process.cwd(), "data/planner/phase5c-exports");
   if (writeExports) await mkdir(outDir, { recursive: true });
 
+  const tree = normalizeTree(JSON.parse(await readFile(
+    resolve("data/planner", lock.patch, "raw/tree.json"), "utf8",
+  )));
   const nodeById = new Map(search.tree.nodes.filter((n) => n.id).map((n) => [n.id!, n]));
   const summaries = [];
 
@@ -298,11 +303,58 @@ export async function runPhase5cValidation(writeExports = true) {
       }
     }
 
+    // Replay the actual exported links against the original character, including
+    // shared support capacity, already-reserved Spirit and exported passive IDs.
+    const req = spec.request;
+    const current = guide.stages.find(stage => Number(req.level) <= stage.maxLevel)!;
+    assert.ok(current && guide.overview.eligible, spec.slug);
+    assert.equal(guide.passiveTree.hasOfficialCoordinates, true);
+    assert.equal(current.equipment[0].recommendedBases[0], guide.overview.weaponBase);
+    assert.ok(guide.overview.weaponId);
+    assert.equal(draft.inventory_slots?.[0].additional_text,
+      guide.overview.weaponBase + " · " + guide.overview.weaponId);
+    const passive = (draft.passives ?? []).map(entry =>
+      nodeById.get(typeof entry === "string" ? entry : entry.id)!.hash);
+    const groups = [...current.mainSkills, ...current.utilitySkills];
+    assert.equal(draft.skills?.length, groups.length);
+    const otherSupport = [...(req.otherSupport ?? [])];
+    let reserved = Number(req.reserved ?? 0);
+    for (const [i, group] of groups.entries()) {
+      const exported: NonNullable<typeof draft.skills>[number] = draft.skills![i];
+      assert.ok(typeof exported !== "string");
+      assert.equal(exported.id, group.id);
+      assert.equal(exported.additional_text, group.mode + " · Gem level " + group.gemLevel);
+      const support = (exported.support_skills ?? []).map(s => typeof s === "string" ? s : s.id);
+      assert.deepEqual(support, group.supports.map(s => s.id));
+      if (!i && req.rank) assert.equal(group.gemLevel, Number(req.rank));
+      const sockets = Number(i ? req.utilitySockets : req.sockets);
+      assert.ok(support.length <= sockets && group.requiredLevel <= Number(req.level));
+      const result = evaluateCompatibility(search, {
+        class: req.class, ascendancy: req.ascendancy, weapon: guide.overview.weaponId,
+        lockWeapon: req.lockWeapon, lockSkill: i ? undefined : req.lockSkill,
+        skill: exported.id, rank: group.gemLevel, mode: group.mode, support, otherSupport,
+        level: req.level, str: req.str, dex: req.dex, int: req.int, sockets,
+        spirit: req.spirit, reserved, passive, points: req.points,
+        ascendancyPoints: req.ascendancyPoints, leech: i ? undefined : req.leech,
+      });
+      assert.equal(result.status, "compatible", spec.slug + " " + group.name + " " +
+        JSON.stringify(result.checks.filter(c => c.status !== "compatible")));
+      if (result.spiritRemaining !== undefined) reserved = Number(req.spirit) - result.spiritRemaining;
+      otherSupport.push(...support);
+    }
+    assert.equal(current.spiritPlan.reserved, reserved);
+    assert.equal(current.spiritPlan.remaining, Number(req.spirit) - reserved);
+
     assert.equal(guide.passiveTree.connectivityValid, true, `${spec.slug} passive path disconnected`);
     assert.equal(guide.passiveTree.budgetValid, true, `${spec.slug} passive budget exceeded`);
     assert.equal(guide.stages.length, 9, `${spec.slug} must have 9 stages`);
 
     for (const stage of guide.stages) {
+      const { plan } = guidePassivePlan(tree, guide.overview, guide.passiveTree.nodes,
+        stage.passiveStep.targetAscendancyPoints, stage.passiveStep.targetRegularPoints);
+      if (stage === current) assert.deepEqual(new Set(plan.shared), new Set(passive), spec.slug);
+      assert.equal(stage.spiritPlan.remaining, stage.spiritPlan.available -
+        stage.spiritPlan.allocations.reduce((sum, a) => sum + a.spirit, 0));
       for (const g of [...stage.mainSkills, ...stage.utilitySkills]) {
         assert.ok(
           g.requiredLevel <= stage.maxLevel,
@@ -336,6 +388,9 @@ export async function runPhase5cValidation(writeExports = true) {
       regularPassives: guide.passiveTree.totalRegularPoints,
       ascendancyPassives: guide.passiveTree.totalAscendancyPoints,
       exportedSkills: draft.skills?.length ?? 0,
+      currentRank: current.mainSkills[0].gemLevel,
+      mainSupports: current.mainSkills[0].supports.length,
+      remainingSpirit: current.spiritPlan.remaining,
       exportedPassives: draft.passives?.length ?? 0,
       scores: guide.overview.scores,
       synergies: guide.overview.synergies,

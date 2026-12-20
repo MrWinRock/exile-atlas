@@ -12,6 +12,9 @@ describe("Phase 5C reference and regression build validation", () => {
     const spark = summaries.find((s) => s.slug === "blood-mage-spark-t15")!;
     expect(spark.mainSkill).toBe("Spark");
     expect(spark.weaponBase).toBe("Gelid Staff");
+    expect(spark.currentRank).toBe(19);
+    expect(spark.mainSupports).toBe(3);
+    expect(spark.remainingSpirit).toBe(80);
     expect(spark.regularPassives).toBeGreaterThan(20);
     expect(spark.ascendancyPassives).toBeGreaterThan(0);
 

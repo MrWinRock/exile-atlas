@@ -80,7 +80,11 @@ test.describe("complete AI build guide experience", () => {
     await buildDownload.saveAs(buildPath);
     const buildJson = JSON.parse(readFileSync(buildPath, "utf8"));
     expect(buildJson.ascendancy).toBe("Shadow1");
-    expect(buildJson.passives.length).toBeGreaterThan(15);
+    expect(buildJson.passives.length).toBeGreaterThan(0);
+    expect(buildJson.skills[0].support_skills.length).toBeLessThanOrEqual(2);
+    for (const skill of buildJson.skills.slice(1)) {
+      expect(skill.support_skills.length).toBeLessThanOrEqual(1);
+    }
 
     // Reload page, reopen saved guide from library, verify checklist persisted!
     await page.reload();
@@ -92,5 +96,12 @@ test.describe("complete AI build guide experience", () => {
       .getByRole("button", { name: /Endgame & T15/i })
       .click();
     await expect(reopened.locator('input[type="checkbox"]').first()).toBeChecked();
+    await reopened.getByRole("button", { name: "Open in Passive Planner" }).click();
+    await expect(page).toHaveURL(/\/planner$/, { timeout: 15000 });
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("exile-atlas-workspace-v1")!).state);
+    expect(saved.ascendancy).toBe("Shadow1");
+    expect(saved.allocations.length).toBeGreaterThan(15);
+    expect(saved.allocations.every((id: string) => /^\d+$/.test(id))).toBe(true);
   });
 });

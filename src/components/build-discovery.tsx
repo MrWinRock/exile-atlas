@@ -244,6 +244,7 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
         body: JSON.stringify({
           ...base,
           selectedSkillId: activeGuide.overview.mainSkillId,
+          selectedWeaponId: activeGuide.overview.weaponId,
           lockWeapon: activeGuide.overview.lockedPreferences.weapon,
           lockSkill: activeGuide.overview.lockedPreferences.skill,
           regenerateSection: section,

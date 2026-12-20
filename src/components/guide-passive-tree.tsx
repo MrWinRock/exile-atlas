@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Check, Compass, ExternalLink, GitBranch, Layers } from "lucide-react";
 import type { BuildGuide, GuidePassiveNode } from "@/lib/build-guide";
@@ -7,20 +8,9 @@ import { useWorkspace } from "@/lib/workspace-store";
 import { Button } from "./ui";
 import styles from "./build-guide.module.css";
 
-const CLASS_INDEX_BY_NAME: Record<string, number> = {
-  Mercenary: 0,
-  Ranger: 1,
-  Huntress: 2,
-  Monk: 3,
-  Shadow: 4,
-  Sorceress: 5,
-  Witch: 6,
-  Druid: 7,
-  Templar: 8,
-  Warrior: 9,
-  Marauder: 10,
-  Duelist: 11,
-};
+import { api } from "@/lib/client";
+import type { Tree } from "@/lib/tree";
+import { guidePassivePlan } from "@/lib/guide-passive-plan";
 
 export function GuidePassiveTree({
   guide,
@@ -36,7 +26,9 @@ export function GuidePassiveTree({
   const [lastStage, setLastStage] = useState(stageIndex);
   const [selectedHash, setSelectedHash] = useState<string | null>(null);
   const [weaponSetView, setWeaponSetView] = useState<"all" | "shared" | "set1" | "set2">("all");
+  const [handoffError, setHandoffError] = useState(false);
   const router = useRouter();
+  const client = useQueryClient();
   const store = useWorkspace();
 
   if (lastStage !== stageIndex) {
@@ -51,11 +43,11 @@ export function GuidePassiveTree({
 
   const visibleNodes = useMemo(() => {
     return passiveTree.nodes.filter((n) => {
-      if (weaponSetView !== "all" && n.weaponSet !== weaponSetView && !n.isStart) return false;
-      if (n.ascendancy) return n.stageIndex <= stageIndex;
+      if (weaponSetView !== "all" && n.weaponSet !== weaponSetView && n.weaponSet !== "shared" && !n.isStart) return false;
+      if (n.ascendancy) return n.isStart ? n.stageIndex <= stageIndex : n.order <= stage.passiveStep.targetAscendancyPoints;
       return n.isStart || n.order <= sliderPoints;
     });
-  }, [passiveTree.nodes, stageIndex, sliderPoints, weaponSetView]);
+  }, [passiveTree.nodes, stageIndex, stage.passiveStep.targetAscendancyPoints, sliderPoints, weaponSetView]);
 
   const visibleSet = useMemo(() => new Set(visibleNodes.map((n) => n.hash)), [visibleNodes]);
 
@@ -101,21 +93,19 @@ export function GuidePassiveTree({
     visibleNodes.find((n) => n.isNotable) ??
     passiveTree.nodes[0];
 
-  function openInPlanner() {
-    const classIdx = CLASS_INDEX_BY_NAME[overview.className];
-    if (classIdx !== undefined) store.setClassIndex(classIdx);
-    store.setAscendancy(overview.ascendancyId);
-    const shared = visibleNodes
-      .filter((n) => !n.isStart && n.weaponSet === "shared")
-      .map((n) => n.id);
-    const set1 = visibleNodes
-      .filter((n) => !n.isStart && n.weaponSet === "set1")
-      .map((n) => n.id);
-    const set2 = visibleNodes
-      .filter((n) => !n.isStart && n.weaponSet === "set2")
-      .map((n) => n.id);
-    store.setPassivePlan({ shared, weapon1: set1, weapon2: set2 });
-    router.push("/planner");
+  async function openInPlanner() {
+    try {
+      const tree = await client.fetchQuery({
+        queryKey: ["tree"], queryFn: () => api<Tree>("tree"), staleTime: 86400000,
+      });
+      const { classIndex, plan } = guidePassivePlan(tree, overview, passiveTree.nodes, stage.passiveStep.targetAscendancyPoints, sliderPoints);
+      store.setClassIndex(classIndex);
+      store.setAscendancy(overview.ascendancyId);
+      store.setPassivePlan(plan);
+      router.push("/planner");
+    } catch {
+      setHandoffError(true);
+    }
   }
 
   return (
@@ -136,6 +126,7 @@ export function GuidePassiveTree({
             {passiveTree.totalRegularPoints}/{passiveTree.maxRegularBudget} reg ·{" "}
             {passiveTree.totalAscendancyPoints}/{passiveTree.maxAscendancyBudget} asc
           </span>
+          {handoffError && <p role="alert">Could not verify this path against the planner tree. Your plan was kept.</p>}
           <Button type="button" variant="secondary" onClick={openInPlanner}>
             <ExternalLink size={14} /> Open in Passive Planner
           </Button>

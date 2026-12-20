@@ -9,8 +9,8 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# Verify pinned upstream files during the build. Only ship the reviewed snapshot.
-RUN bun run planner:ingest && mkdir -p /planner-runtime && cp --parents data/planner/*/snapshot.json /planner-runtime/
+# Verify pinned upstream files during the build. Ship the reviewed snapshot and its pinned passive coordinates.
+RUN bun run planner:ingest && mkdir -p /planner-runtime && cp --parents data/planner/*/snapshot.json data/planner/*/raw/tree.json /planner-runtime/
 RUN bun run prepare:assets
 RUN bun run build
 

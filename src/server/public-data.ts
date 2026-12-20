@@ -22,6 +22,16 @@ export async function getCurrency(hour: number) {
   };
 }
 export async function getTree() {
+  try {
+    return await getLiveTree();
+  } catch (error) {
+    // A failed live artwork or cache request must not strand guide handoffs.
+    const { loadPlannerTree } = await import("./game-data/planner-tree");
+    return loadPlannerTree().catch(() => { throw error; });
+  }
+}
+
+async function getLiveTree() {
   const cached = await cacheGet<ReturnType<typeof normalizeTree> & { source: string }>(
     "artwork:tree:v7",
   );

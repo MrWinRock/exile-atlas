@@ -14,7 +14,7 @@
 
 Workspace files: `data/planner/phase5c-exports/blood-mage-spark-t15.build` and `data/planner/phase5c-exports/blood-mage-spark-t15.html`
 
-- [ ] **PENDING** — Import `blood-mage-spark-t15.build` and verify `Spark`, `Orb of Storms`, `Sunder the Flesh`, `Vitality Siphon`, `Sanguimancy`, and `Grasping Wounds` resolve cleanly.
+- [ ] **PENDING** — Import `blood-mage-spark-t15.build`. Check Gelid Staff, Spark rank 19 with three supports, Orb of Storms with two supports, and the exported passive IDs. Confirm 80 Spirit remains after accounting for 20 already reserved. The full progression tree and optional support swaps are separate from this loadout.
 - [ ] **PENDING** — Verify effective Spark level, actual character sheet Critical Hit Chance, Critical Damage Bonus, and Casts per Second on your level 88 Witch with Gelid Staff.
 - [ ] **PENDING** — Compare **Mapping** vs **Bossing** support swaps on comparable 2-modifier T15 maps:
   - Test `Ballistics` vs `Prolonged Duration II` for pack clear casts-per-pack and boss repeat-hit uptime.
@@ -28,7 +28,7 @@ Workspace files: `data/planner/phase5c-exports/blood-mage-spark-t15.build` and `
 
 Workspace files: `data/planner/phase5c-exports/assassin-poison-daggers.build` and `data/planner/phase5c-exports/assassin-poison-daggers.html`
 
-- [ ] **PENDING** — Import `assassin-poison-daggers.build` and verify `Shadow1` (Assassin), `Viper's Bite`, `Viper Strike`, `Cobra Lash`, `Ethereal Knives`, `Shroud`, `Whispers of the Damned`, `Herald of Plague`, `Wind Dancer`, `Plague Bearer`, and `Despair` resolve cleanly.
+- [ ] **PENDING** — Import `assassin-poison-daggers.build` and verify Shadow1 (Assassin), Crone Knife, Viper's Bite and Viper Strike with the exported supports. The following leveling and alternative skill experiments require separate setup.
 - [ ] **PENDING** — Verify Act 1–3 progression gates in-game: `Viper Strike` + `Shroud` + `Ethereal Knives` (Act 1), `Cobra Lash` + `Whispers of the Damned` + Assassin Ascendancy (Act 2), `Viper's Bite` at Lv 31 / Tier 9 gem + 60 Spirit for `Herald of Plague` + `Wind Dancer` (Act 3).
 - [ ] **PENDING** — Test `Shroud` Stealth entry and verify whether `Ethereal Knives` from Stealth applies Spectral Impales without breaking Stealth, and whether `Cobra Lash` chains from Stealth as expected.
 - [ ] **PENDING** — Test **Poison → Necrotic Poison** conversion loop (`Viper Strike` regular poison → `Viper's Bite` serpent highlight/snap conversion) on both packs and a lone boss.

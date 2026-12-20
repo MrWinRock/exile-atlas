@@ -186,6 +186,8 @@ export const buildGuideSchema = z.object({
     ascendancyId: z.string(),
     weaponFamily: z.string(),
     weaponBase: z.string(),
+    weaponId: z.string().optional(),
+    characterLevel: z.number().int().optional(),
     mainSkill: z.string(),
     mainSkillId: z.string(),
     goal: z.string(),

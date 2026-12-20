@@ -154,6 +154,9 @@ export function BuildGuideView({
               {guide.overview.weaponFamily}
             </div>
             <h2>{guide.overview.title}</h2>
+            {guide.overview.characterLevel && (
+              <p>The .build uses your level {guide.overview.characterLevel} loadout. Later stages and the full tree show progression goals.</p>
+            )}
             <p>{guide.overview.playstyleSummary}</p>
           </div>
           {onBack && (

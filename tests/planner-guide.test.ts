@@ -3,6 +3,8 @@ import { exportBuild, parseBuild } from "@/lib/build";
 import { PROGRESSION_STAGE_DEFS } from "@/lib/build-guide";
 import { escapeHtml, renderOfflineGuideHtml } from "@/lib/build-guide-html";
 import { generateBuildGuide } from "@/server/game-data/planner-guide";
+import { guidePassivePlan } from "@/lib/guide-passive-plan";
+import { loadPlannerTree, verifiedPlannerTree } from "@/server/game-data/planner-tree";
 import { loadKnowledge } from "@/server/game-data/planner-knowledge";
 
 describe("Phase 5B complete progression build guide generation", () => {
@@ -72,11 +74,27 @@ describe("Phase 5B complete progression build guide generation", () => {
     expect(guide.passiveTree.totalAscendancyPoints).toBeGreaterThan(0);
     expect(guide.passiveTree.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y))).toBe(true);
 
+    const tree = await loadPlannerTree();
+    const { classIndex, plan } = guidePassivePlan(tree, guide.overview, guide.passiveTree.nodes, 4, 14);
+    expect(tree.classes.find(c => c.index === classIndex)?.name).toBe("Shadow");
+    expect(plan.shared.length).toBeGreaterThan(0);
+    expect(() => guidePassivePlan(tree, guide.overview, [
+      { ...guide.passiveTree.nodes[0], hash: "missing", isStart: false },
+    ], 4, 14)).toThrow("Incomplete");
+
     // Exported .build draft round-trips cleanly and contains verified IDs
     const roundTrip = parseBuild(exportBuild(guide.draft));
     expect(roundTrip).toEqual(guide.draft);
     expect(roundTrip.ascendancy).toBe("Shadow1");
-    expect(roundTrip.passives?.length).toBeGreaterThan(20);
+    expect(roundTrip.passives?.length).toBeGreaterThan(0);
+    expect(roundTrip.passives).toHaveLength(guide.passiveTree.nodes.filter(n =>
+      !n.isStart && n.order <= (n.ascendancy ? guide.stages[7].ascendancyBudget : guide.stages[7].passiveBudget)
+    ).length);
+  });
+
+  test("rejects unreviewed tree data and mismatched patches", async () => {
+    expect(() => verifiedPlannerTree(Buffer.from("{}"))).toThrow("lock");
+    await expect(loadPlannerTree("unknown")).rejects.toThrow("patch");
   });
 
   test("preserves locked preferences and untouched sections during selective regeneration", async () => {
@@ -126,6 +144,10 @@ describe("Phase 5B complete progression build guide generation", () => {
     );
 
     expect(regenerated.id).toBe(initial.id);
+    expect(regenerated.draft).toEqual(initial.draft);
+    expect(regenerated.stages[7].equipment[0].recommendedBases).toEqual(["Gelid Staff"]);
+    expect(regenerated.stages[7].utilitySkills.every(g => g.supports.length <= 1)).toBe(true);
+    expect(regenerated.stages[7].spiritPlan.remaining).toBe(80);
     expect(regenerated.overview.lockedPreferences).toEqual({
       weapon: "Gelid Staff",
       skill: "Spark",
