@@ -82,6 +82,21 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
 }
+.tuning {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scoreStrip {
+  font-size: 11px !important;
+  color: var(--accent) !important;
+  letter-spacing: 0.3px;
+}
+.cardActions {
+  display: grid;
+  gap: 8px;
+}
 .stats {
   border-block: 1px solid var(--line);
   padding: 8px 0;
@@ -187,6 +202,9 @@
   .top,
   .preferences {
     grid-template-columns: 1fr;
+  }
+  .tuning {
+    grid-template-columns: 1fr 1fr;
   }
   .actions button {
     flex: 1;

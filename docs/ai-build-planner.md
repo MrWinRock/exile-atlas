@@ -13,8 +13,8 @@ Research and implementation proposal · 18 December 2026 · PoE 2 version 1.0 ·
 | Stage | Status | Scope |
 | --- | --- | --- |
 | **5A · Recommendation quality** | **Complete** | Investigated all 42 baseline unknown checks across the 6 release scenarios (reduced 16/16 uncertain -> 0/16 uncertain with evidence-backed rules); expanded gem-level/attribute/weapon/support/secondary-effect/passive/Spirit/recovery validation; added ascendancy synergy, setup/payoff and conflict detection, pack vs lone-boss recovery evaluation, 8-dimension ranking and utility-only skill exclusion. |
-| **5B · Complete AI build guide generation** | **In progress** | Full progression guide experience (Act 1–6, Early maps, Endgame/T15, Pinnacle prep) with interactive coordinate-based passive tree, point slider, mapping/bossing rotations, equipment priorities, Spirit plan, persistent checklists, library save/edit, selective regeneration, print/PDF, `.build` export and self-contained offline HTML export. |
-| **5C · In-game validation and reference builds** | Pending | Automated snapshot/compatibility/export/browser validation for Blood Mage Spark (Lv 88 T15, Gelid Staff, 2 Div + 60 Chaos), Shadow → Assassin Poison Daggers (Act 1–Endgame), and cross-class regression builds (Blood Mage dagger hybrid, Amazon Lightning Spear, Invoker quarterstaff, Titan mace, Stormweaver caster, off-meta). Prepare manual in-game checklist; never claim unexecuted in-game tests passed. |
+| **5B · Complete AI build guide generation** | **Complete** | Full 9-stage progression guide experience (Act 1–6, Early maps, Endgame/T15, Pinnacle prep) with interactive GGG-coordinate passive tree, point slider, weapon-set view, mapping/bossing rotations, equipment priorities, Spirit reservation bar, persistent checklists, library save/edit, selective section regeneration, print/PDF, `.build` export and XSS-safe standalone offline HTML export. |
+| **5C · In-game validation and reference builds** | **In progress** | Automated snapshot/compatibility/export/browser validation for Blood Mage Spark (Lv 88 T15, Gelid Staff, 2 Div + 60 Chaos), Shadow → Assassin Poison Daggers (Act 1–Endgame), and cross-class regression builds (Blood Mage dagger hybrid, Amazon Lightning Spear, Invoker quarterstaff, Titan mace, Stormweaver caster, off-meta). Prepare manual in-game checklist; never claim unexecuted in-game tests passed. |
 | **5D · Hosted AI evaluation** | Documented (future) | Gemini and OpenAI integration, quality comparison vs local Ollama, latency/token/billing measurement, rate-limit/quota/fallback verification once API keys are provided. |
 | **5E · Final release readiness** | Documented (future) | Final regression testing, deployment configuration, security/performance review, documentation, and production deployment/rollback approval. |
 
@@ -54,6 +54,19 @@ Run `bun run planner:ingest` from the repository root. It reads 23 pinned files 
 - 12 class records, 27 named ascendancies, 5,593 passive records and 506 nodes assigned directly to named ascendancies. Abyssal Lich has no direct records under its own ID.
 - 1,247 distinct gem game IDs. The 663 active and 660 support tags overlap on 76 records. Repeated outer Lua keys are preserved by game ID.
 - 461 weapon bases including 51 flagged hidden. Keep hidden and unreleased content out of recommendations. Quarterstaves retain the Warstaff subtype. Runeforged Sturdy Crossbow is quarantined because the source gives two conflicting LightningMax values.
+
+### Phase 5B complete · complete AI build guide generation
+
+- **Progression guide engine (`src/lib/build-guide.ts`, `src/server/game-data/planner-guide.ts`, `src/app/api/planner-guide/route.ts`)**:
+  - Generates complete 9-stage guides (**Act 1** through **Act 6**, **Early maps**, **Endgame & T15**, and **Pinnacle prep**) from any compared build candidate.
+  - Enforces strict stage accessibility: never recommends a skill, support tier, weapon base, or Spirit reservation before it is obtainable at that stage; automatically selects a snapshot-verified leveling bridge skill when the endgame skill unlocks later (e.g., `Viper's Bite` at Lv 31 / Act 3).
+  - Builds a connected progressive passive tree (`buildProgressivePassiveTree`) using official GGG `(x, y)` coordinates from `data/planner/1.0.0/raw/tree.json`, validated by `checkPaths` for connectivity and regular/ascendancy budgets, with ascendancy allocation order and weapon-set notes.
+  - Supports selective section regeneration (`rotations`, `equipment`, `troubleshooting`) while preserving locked weapon/skill preferences, untouched sections, and user checklist state.
+- **Interactive UI & exports (`src/components/build-guide.tsx`, `src/components/guide-passive-tree.tsx`, `src/components/build-discovery.tsx`, `src/components/builds.tsx`, `src/lib/workspace-store.ts`, `src/lib/build-guide-html.ts`)**:
+  - Extended discovery form with Damage type, Playstyle, Content priority, Defence preference, Equipment budget, and Build complexity selectors alongside class/ascendancy, weapon/skill locks, and character budgets.
+  - Added candidate confidence badges, 8-dimension score strips, and **Generate full guide** flow.
+  - Full guide view includes sticky stage navigation, socket-priority skill/support cards, Spirit reservation meter, Mapping/Bossing rotation toggle, interactive coordinate passive tree with point progression slider, clickable node inspector, weapon-set filter, **Open in Passive Planner** handoff, persistent per-stage checklists, library guide persistence (**View guide** in library), print/PDF layout, `.build` export, and self-contained XSS-safe offline HTML export.
+- **Verification**: 437/437 unit tests (`bun run test`, including `tests/planner-guide.test.ts`), `bun run typecheck`, ESLint (0 warnings), `bun run build`, and Playwright desktop + mobile suites (`e2e/planner-discovery.spec.ts`, `e2e/planner-guide.spec.ts`, `e2e/build-ideas.spec.ts`).
 
 ### Phase 5A complete · recommendation quality and mechanics validation
 

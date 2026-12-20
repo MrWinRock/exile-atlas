@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Compass, BookOpen, Check, GitBranch, ShieldQuestion } from "lucide-react";
+import { Compass, BookOpen, Check, GitBranch, ShieldQuestion, Sparkles } from "lucide-react";
 import { buildSchema, type Build } from "@/lib/build";
+import type { BuildGuide } from "@/lib/build-guide";
 import { useWorkspace } from "@/lib/workspace-store";
 import type { discover } from "@/server/game-data/planner-discovery";
+import { BuildGuideView } from "./build-guide";
 import { Button, Notice, Loading } from "./ui";
 import styles from "./build-discovery.module.css";
 
@@ -15,6 +17,7 @@ type Options = {
   skills: string[];
 };
 const url = "/api/planner-discovery";
+const guideUrl = "/api/planner-guide";
 const numbers = [
   ["level", "Level", 65, 100],
   ["str", "Strength", 60],
@@ -107,6 +110,10 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [report, setReport] = useState<Report>();
+  const [lastBody, setLastBody] = useState<Record<string, unknown> | null>(null);
+  const [activeGuide, setActiveGuide] = useState<BuildGuide | null>(null);
+  const [guideLoading, setGuideLoading] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState<string | null>(null);
   const [weapon, setWeapon] = useState("Dagger"),
     [skill, setSkill] = useState("");
   const [ai, setAI] = useState(false);
@@ -137,6 +144,8 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
     running.current = null;
     setPending(false);
     setReport(undefined);
+    setActiveGuide(null);
+    setGuideLoading(null);
     setError("");
     setSaved({});
   }
@@ -159,8 +168,15 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
       lockWeapon: fields.has("lockWeapon") ? weapon.trim() || undefined : undefined,
       lockSkill: fields.has("lockSkill") ? skill.trim() || undefined : undefined,
       leech: fields.get("leech") || undefined,
+      damageType: fields.get("damageType") || undefined,
+      playstyle: fields.get("playstyle") || undefined,
+      priority: fields.get("priority") || undefined,
+      defense: fields.get("defense") || undefined,
+      budget: fields.get("budget") || undefined,
+      complexity: fields.get("complexity") || undefined,
     };
     for (const [key] of numbers) if (fields.get(key) !== "") body[key] = Number(fields.get(key));
+    setLastBody(body);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -188,6 +204,60 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
         running.current = null;
         setPending(false);
       }
+    }
+  }
+  async function generateGuide(idea: Idea) {
+    if (!lastBody) return;
+    setError("");
+    setGuideLoading(idea.request.skill);
+    try {
+      const { useAI: _ignoreAI, ...base } = lastBody;
+      void _ignoreAI;
+      const res = await fetch(guideUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...base,
+          selectedSkillId: idea.request.skill,
+          selectedWeaponId: idea.request.weapon,
+        }),
+      });
+      if (!res.ok) throw Error("Guide generation is unavailable. Try again.");
+      const guide: BuildGuide = await res.json();
+      setActiveGuide(guide);
+    } catch {
+      setError("Could not generate the progression guide. You can still save the draft directly.");
+    } finally {
+      setGuideLoading(null);
+    }
+  }
+  async function regenerateGuideSection(section: "rotations" | "equipment" | "troubleshooting") {
+    if (!lastBody || !activeGuide) return;
+    setError("");
+    setRegenerating(section);
+    try {
+      const { useAI: _ignoreAI, ...base } = lastBody;
+      void _ignoreAI;
+      const res = await fetch(guideUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...base,
+          selectedSkillId: activeGuide.overview.mainSkillId,
+          lockWeapon: activeGuide.overview.lockedPreferences.weapon,
+          lockSkill: activeGuide.overview.lockedPreferences.skill,
+          regenerateSection: section,
+          existingGuideId: activeGuide.id,
+          existingGuide: activeGuide,
+        }),
+      });
+      if (!res.ok) throw Error();
+      const updated: BuildGuide = await res.json();
+      setActiveGuide(updated);
+    } catch {
+      setError("Could not regenerate that section. Your current guide was kept.");
+    } finally {
+      setRegenerating(null);
     }
   }
   function save(idea: Idea) {
@@ -291,6 +361,66 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
               </select>
             </label>
           </div>
+          <div className={styles.tuning}>
+            <label>
+              Damage type
+              <select name="damageType">
+                <option value="">Any</option>
+                <option value="physical">Physical</option>
+                <option value="lightning">Lightning</option>
+                <option value="cold">Cold</option>
+                <option value="fire">Fire</option>
+                <option value="chaos">Chaos</option>
+                <option value="poison">Poison</option>
+              </select>
+            </label>
+            <label>
+              Playstyle
+              <select name="playstyle">
+                <option value="">Any</option>
+                <option value="melee">Melee</option>
+                <option value="ranged">Ranged</option>
+                <option value="caster">Caster</option>
+                <option value="dot">Damage over time</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </label>
+            <label>
+              Content priority
+              <select name="priority" defaultValue="balanced">
+                <option value="balanced">Balanced</option>
+                <option value="mapping">Mapping clear</option>
+                <option value="bossing">Bossing &amp; single-target</option>
+              </select>
+            </label>
+            <label>
+              Defence preference
+              <select name="defense" defaultValue="balanced">
+                <option value="balanced">Balanced</option>
+                <option value="life">Life</option>
+                <option value="es">Energy Shield</option>
+                <option value="evasion">Evasion</option>
+                <option value="armour">Armour</option>
+                <option value="hybrid">Hybrid</option>
+              </select>
+            </label>
+            <label>
+              Equipment budget
+              <select name="budget" defaultValue="mid">
+                <option value="starter">Starter / League start</option>
+                <option value="mid">Mid-budget</option>
+                <option value="endgame">Endgame</option>
+              </select>
+            </label>
+            <label>
+              Build complexity
+              <select name="complexity" defaultValue="moderate">
+                <option value="simple">Simple (1-button)</option>
+                <option value="moderate">Moderate (2-button)</option>
+                <option value="complex">Complex (combo / setup)</option>
+              </select>
+            </label>
+          </div>
           <details className={styles.stats}>
             <summary>Character and budgets · Edit example values</summary>
             <p>
@@ -334,7 +464,18 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
         </form>
       )}
       {pending && <div role="status">Checking skill links, passive paths and budgets…</div>}
-      {report && (
+      {activeGuide && (
+        <div className={styles.results}>
+          <BuildGuideView
+            guide={activeGuide}
+            onBack={() => setActiveGuide(null)}
+            onEdit={onEdit}
+            onRegenerateSection={regenerateGuideSection}
+            regenerating={regenerating}
+          />
+        </div>
+      )}
+      {report && !activeGuide && (
         <div className={styles.results}>
           <p role="status">
             {statusMessage(report, ai)} Patch {report.patch} · {report.candidates.length} of 3 ideas
@@ -368,12 +509,17 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
                       <header>
                         <span>
                           {item.eligible ? <Check size={16} /> : <ShieldQuestion size={16} />}{" "}
-                          {item.eligible ? "Checks passed" : "Needs verification"}
+                          {item.eligible ? "Checks passed" : "Needs verification"} ·{" "}
+                          {item.confidence} confidence
                         </span>
                         <h3>
                           {i + 1}. {item.skill}
                         </h3>
                         <strong>{item.weapon}</strong> · {String(item.mode)} · Gem {item.rank}
+                        <p className={styles.scoreStrip}>
+                          Map {item.scores.mapping} · Boss {item.scores.bossing} · Surv{" "}
+                          {item.scores.survivability} · Sust {item.scores.sustainability}
+                        </p>
                       </header>
                       <div>
                         <h4>Skill links</h4>
@@ -428,7 +574,19 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
                         <summary>Inspect skills and passives</summary>
                         <Evidence idea={item} />
                       </details>
-                      <footer>
+                      <footer className={styles.cardActions}>
+                        <Button
+                          type="button"
+                          variant={i === 0 ? "primary" : "secondary"}
+                          disabled={guideLoading !== null}
+                          onClick={() => void generateGuide(item)}
+                          aria-label={"Generate build guide for " + item.skill}
+                        >
+                          <Sparkles size={14} />
+                          {guideLoading === item.request.skill
+                            ? "Building progression guide…"
+                            : "Generate full guide"}
+                        </Button>
                         {savedBuild ? (
                           <>
                             <p role="status">Saved to your library.</p>
@@ -442,7 +600,7 @@ export function BuildDiscovery({ onEdit }: { onEdit: (build: Build, id: string) 
                           </>
                         ) : (
                           <Button
-                            variant={i === 0 ? "primary" : "secondary"}
+                            variant="secondary"
                             onClick={() => save(item)}
                             aria-label={"Save " + item.skill + " as new draft"}
                           >

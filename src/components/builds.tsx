@@ -25,10 +25,13 @@ import { useWorkspace } from "@/lib/workspace-store";
 import { Badge, Button, Field, Notice, PageTitle, SectionHeader } from "./ui";
 import { ItemImage, useItemImages } from "./artwork";
 import { BuildDiscovery } from "./build-discovery";
+import { BuildGuideView } from "./build-guide";
 import { BloodMageReader } from "./blood-mage-reader";
+import type { BuildGuide } from "@/lib/build-guide";
 export function Builds() {
   const [discovering, setDiscovering] = useState(false);
   const [explore, setExplore] = useState(false);
+  const [viewingGuide, setViewingGuide] = useState<BuildGuide | null>(null);
   const { find, data: artwork } = useItemImages();
   const store = useWorkspace(),
     [activeId, setActiveId] = useState<string>(),
@@ -134,6 +137,18 @@ export function Builds() {
       />
       {message && <Notice error={error}>{message}</Notice>}
       {explore && <BloodMageReader />}
+      {viewingGuide && (
+        <section className="panel" aria-label="Saved build guide">
+          <BuildGuideView
+            guide={viewingGuide}
+            onBack={() => setViewingGuide(null)}
+            onEdit={(build, id) => {
+              open(build, id);
+              setViewingGuide(null);
+            }}
+          />
+        </section>
+      )}
       {discovering && (
         <BuildDiscovery
           onEdit={(build, id) => {
@@ -211,6 +226,19 @@ export function Builds() {
                       placeholder="e.g. starter, mapping"
                     />
                   </label>
+                  {store.guides[b.id] && (
+                    <button
+                      type="button"
+                      className="button ghost"
+                      onClick={() => {
+                        setDiscovering(false);
+                        setExplore(false);
+                        setViewingGuide(store.guides[b.id]);
+                      }}
+                    >
+                      View guide
+                    </button>
+                  )}
                   <Link className="button ghost" href={`/compare?left=${encodeURIComponent(b.id)}`}>
                     Compare
                   </Link>
