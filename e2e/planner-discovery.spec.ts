@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import lock from "../scripts/planner-sources.lock.json";
 
 test.describe("snapshot discovery", () => {
@@ -73,5 +73,51 @@ test.describe("snapshot discovery", () => {
     await region.getByRole("button", { name: "Compare builds" }).click();
     await expect(region.getByText(/AI quota reached/)).toBeVisible();
     await expect(region.getByRole("article")).toHaveCount(3);
+  });
+  test("a saved Spark draft preserves game IDs through download and reimport", async ({
+    page,
+  }, testInfo) => {
+    await page.goto("/builds");
+    await page.getByRole("button", { name: "Discover builds" }).click();
+    const region = page.getByRole("region", { name: "Build discovery" });
+    await region.getByLabel("Weapon preference").fill("Gelid Staff");
+    await region.getByLabel("Lock weapon").check();
+    await region.getByLabel("Main skill").fill("Spark");
+    await region.getByLabel("Lock skill").check();
+    await region.getByLabel("Build goal").fill("Spark lightning critical hits for maps and bosses");
+    await region.locator("summary").filter({ hasText: "Character and budgets" }).click();
+    for (const [name, value] of Object.entries({ level: 88, str: 86, dex: 42, int: 158 }))
+      await region.locator('input[name="' + name + '"]').fill(String(value));
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith("/api/planner-discovery") && r.request().method() === "POST",
+    );
+    await region.getByRole("button", { name: "Compare builds" }).click();
+    const { candidates } = await (await response).json();
+    expect(candidates).toHaveLength(1);
+    const original = candidates[0].draft;
+    expect(original.ascendancy).toBe("Witch2");
+    expect(original.skills[0].id).toBe("Metadata/Items/Gems/SkillGemSpark");
+    expect(original.skills[0].support_skills.length).toBeGreaterThan(0);
+    expect(original.passives.length).toBeGreaterThan(0);
+    await region.getByRole("button", { name: "Save Spark as new draft" }).click();
+    await expect(region.getByText("Saved to your library.")).toBeVisible();
+    await page.reload();
+    await page.locator(".build-list-item button").filter({ hasText: original.name }).click();
+    async function download(label: string) {
+      const pending = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Export .build" }).click();
+      const file = await pending;
+      expect(file.suggestedFilename()).toMatch(/\.build$/);
+      const path = testInfo.outputPath(label + ".build");
+      await file.saveAs(path);
+      expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject(original);
+      return path;
+    }
+    const saved = await download("Spark-Blood-Mage");
+    await page.locator('input[name="name"]').fill("Transient change");
+    await page.getByLabel("Import build file").setInputFiles(saved);
+    await expect(page.locator('input[name="name"]')).toHaveValue(original.name);
+    await download("Spark-roundtrip");
+    await expect(page.locator(".build-list-item")).toHaveCount(1);
   });
 });

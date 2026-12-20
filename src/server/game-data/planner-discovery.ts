@@ -126,6 +126,12 @@ export function discoveryPool(search: Search, input: Request) {
       return (
         (!input.lockSkill || matches(g, input.lockSkill)) &&
         e.statSets.length &&
+        // Leave non-hitting curses to the utility slot unless the player requests one.
+        (!e.skillTypes?.includes("AppliesCurse") ||
+          e.skillTypes.includes("Hit") ||
+          matches(g, input.lockSkill) ||
+          matches(g, skill) ||
+          /\bcurses?\b/i.test(goal)) &&
         !e.fromItem &&
         !e.fromTree &&
         !e.skillTypes?.some((t) =>

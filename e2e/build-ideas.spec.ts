@@ -34,5 +34,7 @@ test("compare, preview and save a separate editable build", async ({ page }) => 
   await page.getByRole("button", { name: /^My hybrid Witch2/ }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export .build" }).click();
-  expect((await download).suggestedFilename()).toBe("My_hybrid.build");
+  const exported = await download;
+  expect(exported.suggestedFilename()).toBe("My_hybrid.build");
+  await exported.saveAs(test.info().outputPath("Bloodblade.build"));
 });
